@@ -12,9 +12,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.screens.ConnectScreen;
-import net.minecraft.client.gui.screens.DisconnectedScreen;
-import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
@@ -32,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     @Shadow @Nullable public ClientLevel level;
-    @Shadow @Nullable public Screen screen;
     @Shadow @Final public Options options;
     @Shadow public abstract ServerData getCurrentServer();
     @Shadow public abstract boolean hasSingleplayerServer();
@@ -160,23 +156,6 @@ public abstract class MinecraftMixin {
             Scoreboard.INSTANCE.clearCustom$ctjs();
             TabList.INSTANCE.clearCustom$ctjs();
         }
-    }
-
-    @Inject(method = "setScreen", at = @At("HEAD"))
-    private void injectScreenOpened(Screen newScreen, CallbackInfo ci) {
-        if (newScreen instanceof DisconnectedScreen)
-            GameState.connectionFailed(((DisconnectedScreenAccessor) newScreen).getDetails().reason());
-        if (this.screen instanceof ConnectScreen && ((ConnectScreenAccessor) this.screen).isAborted())
-            GameState.cancelConnecting();
-        if (newScreen != null) {
-            Client.automatedAttackHeld = false;
-            TriggerType.GUI_OPENED.triggerAll(newScreen, ci);
-        }
-    }
-
-    @Inject(method = "setOverlay", at = @At("HEAD"))
-    private void injectOverlayOpened(Overlay overlay, CallbackInfo ci) {
-        if (overlay != null) Client.unpressKeys();
     }
 
     @Inject(method = "run", at = @At("HEAD"))
