@@ -24,7 +24,6 @@ repositories {
 
 val minecraftVersion = sc.current.version
 val fabricApiVersion: String = sc.properties["deps.fabric_api"]
-val universalcraftMinecraftVersion = if (minecraftVersion == "26.1.2") "26.1" else minecraftVersion
 val accessWidener = if (minecraftVersion == "26.3") "ctjs-26.3.accesswidener" else "ctjs.accesswidener"
 
 dependencies {
@@ -34,7 +33,7 @@ dependencies {
     implementation(libs.fabric.kotlin)
 
     implementation(libs.bundles.included) { include(this) }
-    implementation("gg.essential:universalcraft-$universalcraftMinecraftVersion-fabric:${libs.versions.universalcraft.get()}") {
+    implementation("gg.essential:universalcraft-$minecraftVersion-fabric:${libs.versions.universalcraft.get()}") {
         include(this)
         exclude("gg.essential", "universalcraft-1.18.1-fabric")
     }
@@ -81,7 +80,6 @@ tasks {
         val fapiVersion = fabricApiVersion
         val loaderVersion = libs.versions.loader.get()
         val versionMixins = when (minecraftVersion) {
-            "26.1.2" -> listOf("GuiHudMixin", "GuiScreenMixin", "LevelRendererMixin")
             "26.3" -> listOf(
                 "GuiHudMixin", "GameRendererAccessor", "GuiScreenMixin", "LevelRendererMixin",
                 "PictureInPictureRendererAccessor", "LevelExtractorMixin",
