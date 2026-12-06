@@ -6,25 +6,29 @@ import com.chattriggers.ctjs.internal.engine.CTEvents
 import com.chattriggers.ctjs.api.triggers.CancellableEvent
 import com.chattriggers.ctjs.api.triggers.TriggerType
 import com.chattriggers.ctjs.internal.engine.JSLoader
+import com.mojang.blaze3d.ProjectionType
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.core.BlockPos
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.world.phys.Vec3
+import org.joml.Matrix4f
+import org.joml.Matrix4fc
+import org.joml.Vector3f
 
 object WorldListener {
     var matrixStack: PoseStack? = null
-    var renderCameraPosition: Vec3? = null
-        private set
-    var renderCameraXRot = 0f
-        private set
-    var renderCameraYRot = 0f
+    var renderTracerStart: Vec3? = null
         private set
     private var deltaTicks: Float = 1f
 
-    fun setRenderCamera(camera: CameraRenderState) {
-        renderCameraPosition = camera.pos
-        renderCameraXRot = camera.xRot
-        renderCameraYRot = camera.yRot
+    fun setRenderCamera(camera: CameraRenderState, worldProjection: Matrix4fc) {
+        val offset = Vector3f()
+        val depth = camera.projectionMatrix.transformProject(0f, 0f, -0.1f, offset).z
+        // Gizmo lines use VIEW_SHRINK from rendertype_lines.vsh and the perspective layer offset.
+        val lineViewProjection = Matrix4f(worldProjection).scale(1f - 1f / 256f).mul(camera.viewRotationMatrix)
+        ProjectionType.PERSPECTIVE.applyLayeringTransform(lineViewProjection, 1f)
+        lineViewProjection.invert().transformProject(0f, 0f, depth, offset)
+        renderTracerStart = if (offset.isFinite) camera.pos.add(Vec3(offset)) else null
     }
 
     fun triggerBlockOutline(bp: MCBlockPos): Boolean {
