@@ -12,7 +12,7 @@
 - 不发送遥测或向 V5 后端上报数据。
 - 不自动下载更新。
 - 阻止远程图片加载。
-- 脚本输出仅保存在本地 `logs/latest.log`，不使用原来可执行 JS 的 socket Console。
+- 脚本输出保留在本机。只读控制台通过单向管道接收输出，不监听网络端口，也不能执行 JS。
 - gui渲染回退到旧版本的 NanoVG 进行，不下载新版本使用的 Skija
 
 ## 支持的 Minecraft 版本
@@ -53,7 +53,9 @@ Fabric API 版本由 Stonecutter 根据 Minecraft 版本自动选择。
 - `/v5` 打开 V5 界面。
 - `/ct load` 重新加载本地脚本；动态 mixin 变更仍需要重启游戏。
 - 用户脚本放在 `config/ChatTriggers/modules/V5Config/UserScripts/`。
-- 脚本日志写入 `logs/latest.log`；`/ct console` 会提示该日志位置。
+- `/ct console` 打开独立窗口，显示最近的脚本输出。点击 **Copy** 可复制选中文本，未选中时复制全部内容。**Clear** 清空窗口。即使窗口无法启动，完整日志仍写入 `logs/latest.log`。
+- 脚本异常和 `console.error()` 会自动打开窗口，短时间内连续出现的相同错误会合并计数。普通输出和警告不会触发弹窗。
+- 在 `/ct config` → **Console** 中，**Open console on error** 控制自动弹窗，**Clear console on CT load** 控制重载时清空输出。新配置默认开启两项，已有配置沿用保存的值。请同步更新配套脚本，以免旧版 `loader.js` 在重载后强制开启弹窗。
 - 配套脚本会把公开物品／Bazaar 数据缓存到 `config/ChatTriggers/modules/V5Config/public-data/`。
 
 ## 构建

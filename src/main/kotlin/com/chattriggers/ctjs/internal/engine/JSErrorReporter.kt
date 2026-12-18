@@ -1,20 +1,21 @@
 package com.chattriggers.ctjs.internal.engine
 
 import com.chattriggers.ctjs.engine.Console
+import com.chattriggers.ctjs.engine.LogType
 import org.mozilla.javascript.ErrorReporter
 import org.mozilla.javascript.EvaluatorException
 
 object JSErrorReporter : ErrorReporter {
     private const val MESSAGE_PREFIX = "js: "
 
-    fun reportConsoleError(message: String) {}
-
     override fun warning(message: String?, sourceName: String?, line: Int, lineSource: String?, lineOffset: Int) {
-        reportErrorMessage(message, sourceName, line, lineSource, lineOffset, isWarning = true)
+        reportErrorMessage(message, sourceName, line, lineSource, lineOffset, LogType.WARN)
     }
 
     override fun error(message: String?, sourceName: String?, line: Int, lineSource: String?, lineOffset: Int) {
-        reportErrorMessage(message, sourceName, line, lineSource, lineOffset, isWarning = false)
+        reportErrorMessage(message, sourceName, line, lineSource, lineOffset, LogType.ERROR)
+        // Rhino may dereference a missing syntax node if parsing continues after an error.
+        throw runtimeError(message, sourceName, line, lineSource, lineOffset)
     }
 
     private fun reportErrorMessage(
@@ -23,25 +24,21 @@ object JSErrorReporter : ErrorReporter {
         line: Int,
         lineSource: String?,
         lineOffset: Int,
-        isWarning: Boolean,
+        level: LogType,
     ) {
-        var message = if (line > 0) {
-            if (sourceName == null) {
-                "line $line: $inputMessage"
-            } else "\"$sourceName\", line $line: $inputMessage"
-        } else inputMessage
-
-        if (isWarning)
-            message = "warning: $message"
-
-        Console.println(MESSAGE_PREFIX + message)
-        if (lineSource != null) {
-            Console.println(MESSAGE_PREFIX + lineSource)
-            Console.println(MESSAGE_PREFIX + buildIndicator(lineOffset))
+        val message = buildString {
+            append(MESSAGE_PREFIX)
+            if (level == LogType.WARN) append("warning: ")
+            if (sourceName != null) append("\"$sourceName\", ")
+            if (line > 0) append("line $line: ")
+            append(inputMessage)
+            if (lineSource != null) {
+                append("\n$MESSAGE_PREFIX$lineSource\n$MESSAGE_PREFIX")
+                append(".".repeat((lineOffset - 1).coerceIn(0, lineSource.length))).append('^')
+            }
         }
+        Console.println(message, level)
     }
-
-    private fun buildIndicator(offset: Int) = ".".repeat(offset) + '^'
 
     override fun runtimeError(
         message: String?,
