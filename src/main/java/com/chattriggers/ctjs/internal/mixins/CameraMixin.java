@@ -1,6 +1,7 @@
 package com.chattriggers.ctjs.internal.mixins;
 
 import com.chattriggers.ctjs.api.client.Client;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,6 +23,14 @@ public abstract class CameraMixin {
 
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
+
+    @ModifyExpressionValue(
+        method = "extractRenderState",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z")
+    )
+    private boolean v5$useSpectatorCullingInFreecam(boolean spectator) {
+        return spectator || Client.isFreecam();
+    }
 
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void v5$applyCameraOverride(float partialTick, CallbackInfo ci) {

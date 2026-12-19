@@ -48,10 +48,7 @@ internal object MinecraftCompat {
     fun toastManager(minecraft: Minecraft): ToastManager = minecraft.gui.toastManager()
     fun mainCamera(renderer: GameRenderer): Camera = renderer.mainCamera()
     fun mainRenderTarget(minecraft: Minecraft): RenderTarget = minecraft.gameRenderer.mainRenderTarget()
-    fun reloadLevelRenderer(minecraft: Minecraft) {
-        val level = minecraft.level ?: return
-        minecraft.levelRenderer.invalidateCompiledGeometry(level, minecraft.options, mainCamera(minecraft.gameRenderer), minecraft.blockColors)
-    }
+    fun reloadLevelRenderer(minecraft: Minecraft) = minecraft.levelExtractor.allChanged()
     fun submitNodeStorage(renderer: GameRenderer): SubmitNodeStorage =
         renderer.asMixin<GameRendererAccessor>().handAndScreenSubmitNodeStorage
     fun gameRenderState(renderer: GameRenderer): GameRenderState = renderer.gameRenderState()
