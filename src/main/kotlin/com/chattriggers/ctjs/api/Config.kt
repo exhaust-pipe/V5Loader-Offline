@@ -69,9 +69,14 @@ object Config : Vigilant(File(CTJS.configLocation, "ChatTriggers.toml"), sorting
         PropertyType.SWITCH,
         name = "Open console on error",
         category = "Console",
-        description = "Opens the language-specific console if there is an error in a module",
+        description = "Show the local read-only console for script exceptions and console.error()",
     )
-    var openConsoleOnError = false
+    var openConsoleOnError = true
+        set(value) {
+            field = value
+            // Scripts can bypass Vigilance's GUI change listeners.
+            Console.onConsoleSettingsChanged(ConsoleSettings.make())
+        }
 
     @JvmStatic
     @Property(

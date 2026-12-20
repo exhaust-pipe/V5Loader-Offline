@@ -30,6 +30,7 @@ class CTJS : ClientModInitializer {
         Client.referenceSystemTime = System.nanoTime()
         Initializer.initializers.forEach(Initializer::init)
         Config.loadData()
+        Console.onConsoleSettingsChanged(Config.ConsoleSettings.make())
 
         ClientLifecycleEvents.CLIENT_STOPPING.register { _ ->
             Render2D.destroy()

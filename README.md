@@ -12,7 +12,7 @@ This loader is intended to be used with [V5-Offline](https://github.com/exhaust-
 - No telemetry or vendor data reporting.
 - No automatic update downloads.
 - Remote image loading is blocked.
-- Script output stays local in `logs/latest.log`; the upstream socket/eval console is not used.
+- Script output stays on your computer. The read-only console receives output over a one-way pipe, opens no network port and cannot run JS.
 - GUI rendering has fallen back to the NanoVG, skipping the download of the newer Skija-based version.
 
 ## Supported Minecraft versions
@@ -53,7 +53,9 @@ Game directory/
 - `/v5` opens the V5 interface.
 - `/ct load` reloads local scripts. Dynamic mixin changes still require a game restart.
 - User scripts belong in `config/ChatTriggers/modules/V5Config/UserScripts/`.
-- Script logs are written to `logs/latest.log`; `/ct console` points to that file.
+- `/ct console` opens a separate window with recent script output. Select text to copy it, or click **Copy** without a selection to copy everything. **Clear** clears the window. Full logs remain in `logs/latest.log` even if the window cannot start.
+- Script exceptions and `console.error()` open the console automatically. Consecutive identical errors share a counter. Normal output and warnings stay in the background.
+- In `/ct config` → **Console**, use **Open console on error** to control popups and **Clear console on CT load** to clear output on reload. New configurations enable both. Existing configurations keep their saved values. Update the scripts as well so older versions of `loader.js` do not force popups back on.
 - Public item/Bazaar data caches are stored under `config/ChatTriggers/modules/V5Config/public-data/` by the matching scripts.
 
 ## Building
@@ -72,8 +74,8 @@ Build one Minecraft version explicitly:
 Outputs are written below `versions/<minecraft>/build/libs/` and are named like:
 
 ```text
-V5-Offline-2.3.1-offline-26.2.jar
-V5-Offline-2.3.1-offline-26.3.jar
+V5-Offline-2.4.0-offline-26.2.jar
+V5-Offline-2.4.0-offline-26.3.jar
 ```
 
 The build resolves dependencies from Maven/Gradle repositories, including NanoVG runtimes for Windows, Linux, and macOS on x86_64 and ARM64. Android NanoVG is compiled from the matching LWJGL sources. Native libraries are bundled in the mod; none are downloaded at game startup.

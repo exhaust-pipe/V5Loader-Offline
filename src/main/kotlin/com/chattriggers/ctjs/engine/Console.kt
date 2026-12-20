@@ -3,7 +3,6 @@ package com.chattriggers.ctjs.engine
 import com.chattriggers.ctjs.api.Config
 import com.chattriggers.ctjs.internal.console.ConsoleHostProcess
 import kotlinx.serialization.Serializable
-import org.mozilla.javascript.WrappedException
 import java.awt.Color
 
 // A wrapper object so that we can hide away the implementation in the
@@ -35,7 +34,5 @@ fun Any.printToConsole(logType: LogType = LogType.INFO) {
 }
 
 fun Throwable.printTraceToConsole() {
-    val error = (this as? WrappedException)?.wrappedException ?: this
-    error.printStackTrace()
-    Console.printStackTrace(error)
+    Console.printStackTrace(this)
 }

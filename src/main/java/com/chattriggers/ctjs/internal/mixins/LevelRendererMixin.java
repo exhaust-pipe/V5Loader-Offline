@@ -68,7 +68,6 @@ public abstract class LevelRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void beforeRender(GraphicsResourceAllocator allocator, DeltaTracker tickCounter, boolean renderBlockOutline, CameraRenderState camera, Matrix4fc positionMatrix, GpuBufferSlice fogBuffer, Vector4f fogColor, boolean renderSky, ChunkSectionsToRender chunkSectionsToRender, CallbackInfo ci) {
         ctjs$tickDelta = tickCounter.getGameTimeDeltaTicks();
-        WorldListener.INSTANCE.setRenderCamera(camera);
     }
 
     @Inject(
@@ -140,7 +139,6 @@ public abstract class LevelRendererMixin {
         CallbackInfo ci
     ) {
         ctjs$tickDelta = tickCounter.getGameTimeDeltaTicks();
-        WorldListener.INSTANCE.setRenderCamera(camera);
     }
 
     @Inject(method = "submitEntities", at = @At("HEAD"))
@@ -200,7 +198,6 @@ public abstract class LevelRendererMixin {
 
     @Inject(method = "submitEntities", at = @At("HEAD"))
     private void beforeEntities(PoseStack matrices, LevelRenderState state, SubmitNodeCollector collector, CallbackInfo ci) {
-        WorldListener.INSTANCE.setRenderCamera(state.cameraRenderState);
         WorldListener.INSTANCE.setMatrixStack(matrices);
         WorldListener.INSTANCE.triggerRenderStart(state.worldPartialTicks);
     }

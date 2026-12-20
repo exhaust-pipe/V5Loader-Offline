@@ -169,25 +169,20 @@ object Render3D {
 
     @JvmStatic
     @JvmOverloads
-    fun drawTracer(targetPos: Vec3, color: Color, thickness: Float = 2f, depth: Boolean = false) {
-        val camera = MinecraftCompat.mainCamera(client.gameRenderer)
-        val start = tracerStart(camera.position(), camera.xRot(), camera.yRot())
-        drawLine(start, targetPos, color, thickness, depth)
-    }
+    fun drawTracer(targetPos: Vec3, color: Color, thickness: Float = 2f, depth: Boolean = false) =
+        drawLine(tracerStart(), targetPos, color, thickness, depth)
 
     @JvmStatic
     @JvmOverloads
     fun drawTracers(targetPositions: Array<Vec3>, color: Color, thickness: Float = 2f, depth: Boolean = false) {
-        val camera = MinecraftCompat.mainCamera(client.gameRenderer)
-        val start = tracerStart(camera.position(), camera.xRot(), camera.yRot())
+        val start = tracerStart()
         targetPositions.forEach { targetPos -> Gizmos.line(start, targetPos, color.packed, thickness).depth(depth) }
     }
 
-    private fun tracerStart(fallbackPosition: Vec3, fallbackXRot: Float, fallbackYRot: Float): Vec3 {
-        val position = WorldListener.renderCameraPosition ?: fallbackPosition
-        val xRot = if (WorldListener.renderCameraPosition == null) fallbackXRot else WorldListener.renderCameraXRot
-        val yRot = if (WorldListener.renderCameraPosition == null) fallbackYRot else WorldListener.renderCameraYRot
-        return position.add(Vec3.directionFromRotation(xRot, yRot).scale(0.1))
+    private fun tracerStart(): Vec3 {
+        WorldListener.renderTracerStart?.let { return it }
+        val camera = MinecraftCompat.mainCamera(client.gameRenderer)
+        return camera.position().add(Vec3.directionFromRotation(camera.xRot(), camera.yRot()).scale(0.1))
     }
 
     @JvmStatic

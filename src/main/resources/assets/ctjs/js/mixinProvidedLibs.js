@@ -12,7 +12,7 @@
 
     const JSLoader = Java.type('com.chattriggers.ctjs.internal.engine.JSLoader').INSTANCE;
     global.Console = Java.type('com.chattriggers.ctjs.engine.Console').INSTANCE;
-    const JSErrorReporter = Java.type('com.chattriggers.ctjs.internal.engine.JSErrorReporter').INSTANCE;
+    const LogType = Java.type('com.chattriggers.ctjs.engine.LogType');
 
     const Condition = Java.type('org.spongepowered.asm.mixin.injection.Constant').Condition;
     const MixinObj = Java.type('com.chattriggers.ctjs.internal.launch.Mixin');
@@ -977,14 +977,9 @@
 
         /**
          * Clears the console.
-         * Works by invoking `cmd /c cls` on Windows and `clear` on other OSes.
          */
         console.clear = function clear() {
-            try {
-                Console.clearConsole();
-            } catch (_) {
-                // Pass
-            }
+            Console.clear();
         };
 
 
@@ -1040,9 +1035,15 @@
          * @todo Optionally include some information for debugging, like the file path or line number where the call occurred from.
          */
         console.error = function error(...args) {
-            const s = _.formatArguments(args);
-            _.writeln("error", s);
-            JSErrorReporter.reportConsoleError(s);
+            let message = _.formatArguments(args);
+            for (const arg of args) {
+                if (!(arg instanceof Error)) continue;
+                const stack = arg.stack;
+                if (typeof stack !== "string" || !stack || message.includes(stack)) continue;
+                const heading = String(arg);
+                message += stack.startsWith(heading + "\n") ? stack.slice(heading.length) : "\n" + stack;
+            }
+            _.writeln("error", message);
         };
 
 
