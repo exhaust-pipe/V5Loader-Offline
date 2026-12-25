@@ -109,11 +109,14 @@ inline bool Runtime::isSafe(const int x, const int y, const int z) {
   if (cached.generation != generation) cached = {generation, {}};
   if ((cached.value.computed & bit) != 0) return (cached.value.values & bit) != 0;
 
+  const uint16_t feet = flagsAt(x, y, z);
+  const uint16_t head = flagsAt(x, y + 1, z);
   const uint16_t support = flagsAt(x, y - 1, z);
-  const bool safe = hasFlag(support, VF_SOLID) &&
-    !hasFlag(support, VF_FENCE_LIKE) &&
-    isPassableFlags(flagsAt(x, y, z)) &&
-    isPassableFlags(flagsAt(x, y + 1, z));
+  // The walker floats with its feet in the top water block. It cannot follow a path on the lake bed.
+  const bool safe = !hasFlag(support, VF_FENCE_LIKE) && isPassableFlags(feet) && isPassableFlags(head) &&
+    (hasFlag(feet, VF_SWIMMABLE_WATER)
+      ? !hasFlag(head, VF_FLUID) && isPassable(x, y + 2, z)
+      : hasFlag(support, VF_SOLID) && !hasFlag(head, VF_SWIMMABLE_WATER));
   cached.value.computed |= bit;
   if (safe) cached.value.values |= bit;
   return safe;
@@ -211,7 +214,7 @@ inline bool Runtime::isEdge(const int x, const int y, const int z) {
   if (cached.generation != generation) cached = {generation, {}};
   if ((cached.value.computed & bit) != 0) return (cached.value.values & bit) != 0;
 
-  const bool edge = !hasFlag(flagsAt(x, y, z), VF_SOLID) &&
+  const bool edge = !hasFlag(flagsAt(x, y, z), VF_SOLID | VF_SWIMMABLE_WATER) &&
     !hasFlag(flagsAt(x, y - 1, z), VF_SOLID) &&
     !hasFlag(flagsAt(x, y - 2, z), VF_SOLID);
   cached.value.computed |= bit;

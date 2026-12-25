@@ -121,6 +121,7 @@ class Runtime {
   [[nodiscard]] float transientAvoidPenalty(int x, int y, int z) const;
   [[nodiscard]] float flyHorizontalProgress(int x, int y, int z) const;
 
+  [[nodiscard]] Int3 walkStart(const Int3& start);
   [[nodiscard]] bool walkMove(const Int3& current, const Int3& delta, MoveOut& out);
   [[nodiscard]] bool flyMove(const Int3& current, const Int3& delta, MoveOut& out);
   [[nodiscard]] bool flyMove(const Int3& current, const Int3& delta, float progress, MoveOut& out);

@@ -17,4 +17,5 @@ object NativeVoxelFlags {
   // Etherwarp can ray through these voxels, but the player's body cannot occupy them after landing.
   const val ETHER_FEET_BLOCKER = 1 shl 12
   const val ETHER_FAKE_FULL_BLOCKER = 1 shl 13
+  internal const val SWIMMABLE_WATER = 1 shl 14
 }

@@ -174,7 +174,7 @@ std::optional<SearchResult> findPath(
   }
 
   for (size_t i = 0; i < params.starts.size(); i++) {
-    const auto& start = params.starts[i];
+    const auto start = isFly ? params.starts[i] : runtime.walkStart(params.starts[i]);
     const float startPenalty = i == 0 ? 0.0f : std::max(0.0f, params.nonPrimaryStartPenalty);
 
     const int nodeIdx = getOrCreateNode(start.x, start.y, start.z).first;
