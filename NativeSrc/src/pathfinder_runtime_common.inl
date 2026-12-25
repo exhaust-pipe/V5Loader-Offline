@@ -112,10 +112,10 @@ inline bool Runtime::isSafe(const int x, const int y, const int z) {
   const uint16_t feet = flagsAt(x, y, z);
   const uint16_t head = flagsAt(x, y + 1, z);
   const uint16_t support = flagsAt(x, y - 1, z);
-  // The walker floats with its feet in the top water block. It cannot follow a path on the lake bed.
+  // A low bridge can cap the swimmer's rise. Extra headroom is needed only when climbing out.
   const bool safe = !hasFlag(support, VF_FENCE_LIKE) && isPassableFlags(feet) && isPassableFlags(head) &&
     (hasFlag(feet, VF_SWIMMABLE_WATER)
-      ? !hasFlag(head, VF_FLUID) && isPassable(x, y + 2, z)
+      ? !hasFlag(head, VF_FLUID)
       : hasFlag(support, VF_SOLID) && !hasFlag(head, VF_SWIMMABLE_WATER));
   cached.value.computed |= bit;
   if (safe) cached.value.values |= bit;

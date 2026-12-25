@@ -142,6 +142,7 @@ class Runtime {
   [[nodiscard]] bool isPassableForFlying(int x, int y, int z) const;
 
   [[nodiscard]] bool isSafe(int x, int y, int z);
+  [[nodiscard]] bool isCoveredWater(int x, int y, int z) const;
   [[nodiscard]] bool isFlyColumnClear(int x, int y, int z);
   [[nodiscard]] float walkHeuristic(int x, int y, int z) const;
   [[nodiscard]] float flyHeuristic(int x, int y, int z) const;

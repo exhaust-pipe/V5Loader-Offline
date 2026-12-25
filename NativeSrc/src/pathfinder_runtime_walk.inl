@@ -2,6 +2,12 @@
 
 namespace v5pf::detail {
 
+inline bool Runtime::isCoveredWater(const int x, const int y, const int z) const {
+  return hasFlag(flagsAt(x, y + 1, z), VF_SWIMMABLE_WATER) &&
+    hasFlag(flagsAt(x, y, z), VF_SWIMMABLE_WATER) &&
+    !isPassable(x, y + 2, z) && !hasFlag(flagsAt(x, y - 1, z), VF_FENCE_LIKE);
+}
+
 inline Int3 Runtime::walkStart(const Int3& start) {
   int y = start.y;
   // Rounding the player's feet while bobbing can put the start just above the surface.
@@ -10,17 +16,29 @@ inline Int3 Runtime::walkStart(const Int3& start) {
     --y;
   }
   while (hasFlag(flagsAt(start.x, y + 1, start.z), VF_SWIMMABLE_WATER)) ++y;
-  return isSafe(start.x, y, start.z) ? Int3{start.x, y, start.z} : start;
+  if (isSafe(start.x, y, start.z)) return {start.x, y, start.z};
+  if (isCoveredWater(start.x, y - 1, start.z)) return {start.x, y - 1, start.z};
+  return start;
 }
 
 inline bool Runtime::moveTraverse(const Int3& current, const int dx, const int dz, MoveOut& out) {
   const int destX = current.x + dx;
   const int destZ = current.z + dz;
-  if (!isSafe(destX, current.y, destZ)) return false;
+  int destY = current.y;
+  if (!isSafe(destX, destY, destZ)) {
+    // Only escape from beneath a deck touching the water. Never dive to take a shortcut.
+    if (!isCoveredWater(current.x, current.y, current.z)) return false;
+    if (!isCoveredWater(destX, destY, destZ)) {
+      if (!hasFlag(flagsAt(destX, destY, destZ), VF_SWIMMABLE_WATER) ||
+          !hasFlag(flagsAt(destX, destY + 1, destZ), VF_SWIMMABLE_WATER) ||
+          !isSafe(destX, destY + 1, destZ)) return false;
+      ++destY;
+    }
+  }
 
-  out.pos = {destX, current.y, destZ};
+  out.pos = {destX, destY, destZ};
   out.cost = ActionCosts::SPRINT_ONE_BLOCK_TIME +
-    pathPenalty(destX, current.y, destZ);
+    pathPenalty(destX, destY, destZ);
   return true;
 }
 
@@ -33,8 +51,6 @@ inline bool Runtime::moveDiagonal(const Int3& current, const int dx, const int d
   if (!isPassable(destX, current.y + 1, current.z)) return false;
   if (!isPassable(current.x, current.y + 1, destZ)) return false;
   if (!isSafe(destX, current.y, destZ)) return false;
-  const bool swimming = hasFlag(flagsAt(current.x, current.y, current.z) | flagsAt(destX, current.y, destZ), VF_SWIMMABLE_WATER);
-  if (swimming && (!isPassable(destX, current.y + 2, current.z) || !isPassable(current.x, current.y + 2, destZ))) return false;
 
   out.pos = {destX, current.y, destZ};
   out.cost = ActionCosts::SPRINT_DIAGONAL_TIME +
