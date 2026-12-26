@@ -1,14 +1,12 @@
 package com.chattriggers.ctjs.api.render
 
-import com.chattriggers.ctjs.api.client.MinecraftCompat
-
 import com.chattriggers.ctjs.api.client.Client
+import com.chattriggers.ctjs.api.client.MinecraftCompat
 import com.chattriggers.ctjs.api.message.TextComponent
 import com.chattriggers.ctjs.engine.printTraceToConsole
 import com.chattriggers.ctjs.internal.engine.JSLoader
 import com.chattriggers.ctjs.internal.utils.getOrNull
 import com.chattriggers.ctjs.internal.utils.toIdentifier
-import gg.essential.universal.UMatrixStack
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -48,15 +46,15 @@ class Toast(config: NativeObject) : MCToast {
         get() = descriptionBacker
         set(value) { descriptionBacker = value?.let { TextComponent(it) } }
 
-    private var backgroundBacker: Identifier? = Identifier.withDefaultNamespace("toast/advancement")
+    private var backgroundBacker: Any? = Identifier.withDefaultNamespace("toast/advancement")
     var background: Any?
         get() = backgroundBacker
-        set(value) { backgroundBacker = toIdentifier(value) }
+        set(value) { backgroundBacker = texture(value) }
 
-    private var iconBacker: Identifier? = null
+    private var iconBacker: Any? = null
     var icon: Any?
         get() = iconBacker
-        set(value) { iconBacker = toIdentifier(value) }
+        set(value) { iconBacker = texture(value) }
 
     private var toastWidth = config.getOrNull("width")?.let {
         require(it is Number) { "Toast \"width\" must be a number" }
@@ -111,40 +109,37 @@ class Toast(config: NativeObject) : MCToast {
     override fun extractRenderState(context: GuiGraphicsExtractor, textRenderer: Font, startTime: Long) {
         val render = customRenderFunction
         if (render != null) {
-            DrawContextHolder.withContext(context) {
-                Render2D.withMatrix(UMatrixStack(context.pose()).toMC()) {
-                    try {
-                        JSLoader.invoke(render, emptyArray(), thisObj = requireNotNull(jsReceiver))
-                    } catch (e: Throwable) {
-                        e.printTraceToConsole()
+            DrawContextHolder.draw(context) {
+                try {
+                    JSLoader.invoke(render, emptyArray(), thisObj = requireNotNull(jsReceiver))
+                } catch (e: Throwable) {
+                    e.printTraceToConsole()
 
-                        // If the method threw, don't invoke it again
-                        customRenderFunction = Callable { _, _, _, _ -> Undefined.instance }
-                    }
+                    // If the method threw, don't invoke it again
+                    customRenderFunction = Callable { _, _, _, _ -> Undefined.instance }
                 }
             }
         } else {
-            backgroundBacker?.let {
-                // RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
-                context.blitSprite(RenderPipelines.GUI_TEXTURED, it, 0, 0, width(), height())
+            fun draw(value: Any?, offset: Int, w: Int, h: Int) {
+                when (value) {
+                    is Image -> value.blit(context, offset, offset, w, h)
+                    is Identifier -> context.blitSprite(RenderPipelines.GUI_TEXTURED, value, offset, offset, w, h)
+                }
             }
-
-            iconBacker?.let { it: Identifier ->
-                // RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
-                val iconSize = height() - ICON_PADDING * 2
-                context.blitSprite(RenderPipelines.GUI_TEXTURED, it, ICON_PADDING,ICON_PADDING, iconSize,iconSize)
-            }
+            draw(backgroundBacker, 0, width(), height())
+            val iconSize = height() - ICON_PADDING * 2
+            draw(iconBacker, ICON_PADDING, iconSize, iconSize)
 
             val textX = if (icon == null) ICON_PADDING else height()
             var textY = ICON_PADDING
 
             titleBacker?.let {
-                context.text(textRenderer, it, textX, textY, 0xffffff, false)
+                context.text(textRenderer, it, textX, textY, -1, false)
                 textY += textRenderer.lineHeight + 1
             }
 
             descriptionBacker?.let {
-                context.text(textRenderer, it, textX, textY, 0xffffff, false)
+                context.text(textRenderer, it, textX, textY, -1, false)
             }
         }
     }
@@ -152,10 +147,9 @@ class Toast(config: NativeObject) : MCToast {
     private companion object {
         private const val ICON_PADDING = 7
 
-        private fun toIdentifier(value: Any?): Identifier? = when (value) {
-            is Image -> value.getIdOrRegister()
+        private fun texture(value: Any?): Any? = when (value) {
+            is Image, is Identifier -> value
             is CharSequence -> value.toString().toIdentifier()
-            is Identifier -> value
             null -> null
             else -> throw IllegalArgumentException(
                 "Toast \"background\" must be an Image or a string corresponding to a resource identifier"

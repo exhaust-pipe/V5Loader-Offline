@@ -17,7 +17,6 @@ import com.chattriggers.ctjs.internal.utils.asMixin
 import com.chattriggers.ctjs.internal.utils.NameReplacement
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.pipeline.RenderTarget
-import gg.essential.universal.UKeyboard
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.ChatComponent
 import net.minecraft.client.gui.components.PlayerTabOverlay
@@ -237,13 +236,13 @@ object Client {
     fun isTabbedIn(): Boolean = getMinecraft().isWindowActive
 
     @JvmStatic
-    fun isControlDown(): Boolean = UKeyboard.isCtrlKeyDown()
+    fun isControlDown(): Boolean = Keyboard.isCtrlKeyDown()
 
     @JvmStatic
-    fun isShiftDown(): Boolean = UKeyboard.isShiftKeyDown()
+    fun isShiftDown(): Boolean = Keyboard.isShiftKeyDown()
 
     @JvmStatic
-    fun isAltDown(): Boolean = UKeyboard.isAltKeyDown()
+    fun isAltDown(): Boolean = Keyboard.isAltKeyDown()
 
     @JvmStatic
     fun getFPS(): Int = getMinecraft().fps
@@ -450,7 +449,7 @@ object Client {
      *
      * @param keyCode the keycode to search for, see Keyboard below. Ex. Keyboard.KEY_A
      * @return the [KeyBinding] from a Minecraft KeyBinding, or null if one doesn't exist
-     * @see [org.lwjgl.input.Keyboard](http://legacy.lwjgl.org/javadoc/org/lwjgl/input/Keyboard.html)
+     * @see Keyboard
      */
     @JvmStatic
     fun getKeyBindFromKey(keyCode: Int): KeyBind? {
@@ -468,7 +467,7 @@ object Client {
      * @param description the description of the keybind
      * @param category the keybind category the keybind will be in
      * @return the [KeyBinding] from a Minecraft KeyBinding, or a new one if one doesn't exist
-     * @see [org.lwjgl.input.Keyboard](http://legacy.lwjgl.org/javadoc/org/lwjgl/input/Keyboard.html)
+     * @see Keyboard
      */
     @JvmStatic
     @JvmOverloads

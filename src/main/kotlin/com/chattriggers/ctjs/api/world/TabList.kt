@@ -12,7 +12,6 @@ import com.chattriggers.ctjs.internal.mixins.PlayerTabOverlayAccessor
 import com.chattriggers.ctjs.internal.utils.asMixin
 import com.google.common.collect.ComparisonChain
 import com.mojang.authlib.GameProfile
-import gg.essential.elementa.state.BasicState
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.world.scores.DisplaySlot
 import net.minecraft.world.scores.Objective
@@ -288,16 +287,12 @@ object TabList {
     }
 
     class Name(override val mcValue: PlayerInfo) : CTWrapper<PlayerInfo> {
-        private val latencyState = BasicState(mcValue.latency)
-        private val teamState = BasicState(mcValue.team)
-        private val nameState = BasicState(mcValue.tabListDisplayName)
-
         /**
          * Gets the latency associated with this name
          *
          * @return the latency
          */
-        fun getLatency(): Int = latencyState.get()
+        fun getLatency(): Int = mcValue.latency
 
         /**
          * Sets the latency associated with this name.
@@ -311,7 +306,6 @@ object TabList {
          * @return the name to allow for method chaining
          */
         fun setLatency(latency: Int) = apply {
-            latencyState.set(latency)
             mcValue.asMixin<PlayerInfoAccessor>().invokeSetLatency(latency)
         }
 
@@ -320,7 +314,7 @@ object TabList {
          *
          * @return the team, or null if it does not exist
          */
-        fun getTeam(): Team? = teamState.get()?.let(::Team)
+        fun getTeam(): Team? = mcValue.team?.let(::Team)
 
         /**
          * Sets the team associated with this name
@@ -338,8 +332,6 @@ object TabList {
             } else {
                 scoreboard.addPlayerToTeam(name, team.toMC())
             }
-
-            teamState.set(team?.toMC())
         }
 
         /**
@@ -353,7 +345,7 @@ object TabList {
             return TextComponent(
                 MCTeam.formatNameForTeam(
                     getTeam()?.mcValue,
-                    TextComponent(nameState.get() ?: name),
+                    TextComponent(mcValue.tabListDisplayName ?: name),
                 )
             )
         }
@@ -365,7 +357,6 @@ object TabList {
          * @return the name to allow for method chaining
          */
         fun setName(name: TextComponent?) = apply {
-            nameState.set(name)
             mcValue.setTabListDisplayName(name)
         }
 

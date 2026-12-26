@@ -12,7 +12,7 @@
     "CrossCollisionBlockMixin", "EntityRendererMixin", "EntityRenderDispatcherMixin", "EntityRenderStateMixin",
     "FirmamentModAnnouncerMixin", "FontMixin", "FrustumMixin", "GameRendererMixin",
     "OptionsAccessor", "OptionsMixin", "AbstractContainerScreenAccessor", "AbstractContainerScreenMixin", "@version_mixins@",
-    "GuiGraphicsExtractorMixin", "GuiRendererMixin", "ItemInHandRendererMixin", "KeyMappingAccessor", "KeyMappingAccessor$Category",
+    "GuiGraphicsExtractorMixin", "GuiMixin", "ItemInHandRendererMixin", "KeyMappingAccessor", "KeyMappingAccessor$Category",
     "KeyboardHandlerMixin", "MinecraftAccessor", "MinecraftMixin", "MouseHandlerMixin", "ParticleAccessor", "ParticleEngineMixin",
     "PlayerInfoAccessor", "PlayerTabOverlayAccessor", "PlayerTabOverlayMixin", "RenderTickCounterMixin", "VisGraphMixin",
     "commands.ClientSuggestionProviderMixin", "commands.ClientPacketListenerMixin", "sound.SoundAccessor", "sound.SoundManagerAccessor",

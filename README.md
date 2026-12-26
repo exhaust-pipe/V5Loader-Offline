@@ -13,7 +13,7 @@ This loader is intended to be used with [V5-Offline](https://github.com/exhaust-
 - No automatic update downloads.
 - Remote image loading is blocked.
 - Script output stays on your computer. The read-only console receives output over a one-way pipe, opens no network port and cannot run JS.
-- GUI rendering has fallen back to the NanoVG, skipping the download of the newer Skija-based version.
+- The HUD and menus use Minecraft’s GUI render state, pipelines and textures. No separate graphics library or native renderer is downloaded.
 
 ## Supported Minecraft versions
 
@@ -25,7 +25,11 @@ This loader is intended to be used with [V5-Offline](https://github.com/exhaust-
 
 Fabric API is selected per Minecraft version through Stonecutter.
 
-The offline NanoVG renderer requires OpenGL. Select the OpenGL rendering backend in Minecraft 26.3.
+Minecraft 26.2 and 26.3 can use their built-in Vulkan or OpenGL backend. Install the matching Loader and script files together. The scripts use local PNG icons, including when you select Vulkan.
+
+The `Render2D` drawing API submits GUI elements during extraction. The `NVG` alias forwards these drawing calls to `Render2D`. Direct OpenGL texture IDs, NanoVG frame control and the old picture-in-picture renderer are no longer available. Use a local PNG for custom icons. The bundled OTF font and local GIFs are decoded with Minecraft's LWJGL STB bindings.
+
+The Loader no longer bundles Elementa, UniversalCraft or Vigilance. Scripts can use `Gui`, `Keyboard` and `Config` directly. Update any imports of `gg.essential.*` and pass Minecraft's `PoseStack` to `Render2D.pushMatrix` if an explicit stack is needed.
 
 ## Installation
 
@@ -51,6 +55,7 @@ Game directory/
 ## Usage
 
 - `/v5` opens the V5 interface.
+- `/ct config` uses Minecraft's widgets and keeps your settings in `config/ChatTriggers.toml`. Enable **Use custom console theme** under **Console** to apply the text and background colors from **Colors**.
 - `/ct load` reloads local scripts. Dynamic mixin changes still require a game restart.
 - User scripts belong in `config/ChatTriggers/modules/V5Config/UserScripts/`.
 - `/ct console` opens a separate window with recent script output. Select text to copy it, or click **Copy** without a selection to copy everything. **Clear** clears the window. Full logs remain in `logs/latest.log` even if the window cannot start.
@@ -78,18 +83,16 @@ V5-Offline-2.4.0-offline-26.2.jar
 V5-Offline-2.4.0-offline-26.3.jar
 ```
 
-The build resolves dependencies from Maven/Gradle repositories, including NanoVG runtimes for Windows, Linux, and macOS on x86_64 and ARM64. Android NanoVG is compiled from the matching LWJGL sources. Native libraries are bundled in the mod; none are downloaded at game startup.
+The build resolves dependencies from Maven and Gradle repositories. The only platform-specific native library built by this project is the pathfinder.
 
 ### Native Pathfinder JNI
 
-Generated Pathfinder JNI binaries are not stored in Git. A complete mod contains eight Pathfinder JNI targets and two Android NanoVG libraries:
+Generated Pathfinder JNI binaries are not stored in Git. A complete distribution contains eight targets.
 
 ```text
 src/main/resources/assets/v5/natives/
 ├─ android/arm64/V5PathJNI.so
-├─ android/arm64/liblwjgl_nanovg.so
 ├─ android/x86_64/V5PathJNI.so
-├─ android/x86_64/liblwjgl_nanovg.so
 ├─ linux/arm64/V5PathJNI.so
 ├─ linux/x86_64/V5PathJNI.so
 ├─ macos/arm64/V5PathJNI.dylib
@@ -98,7 +101,7 @@ src/main/resources/assets/v5/natives/
 └─ windows/x86_64/V5PathJNI.dll
 ```
 
-Windows uses the static MSVC runtime so the JNI DLL does not require a separately installed Visual C++ Redistributable. Android uses static libc++, targets API 24 or newer, and supports 16 KB memory pages. An Android launcher must still provide Java 25, compatible LWJGL core libraries, and an OpenGL 3 compatible Minecraft rendering environment; this project is not a standalone Android application.
+Windows uses the static MSVC runtime so the JNI DLL does not require a separately installed Visual C++ Redistributable. Android uses static libc++, targets API 24 or newer, and supports 16 KB memory pages. The Android launcher must provide Java 25, Minecraft’s LWJGL libraries and a compatible graphics backend.
 
 The Windows ARM64 JNI builder uses Temurin 21 headers and import libraries because Temurin 25 is unavailable for that platform. Compiling and running the Minecraft mod still requires Java 25.
 
@@ -116,22 +119,22 @@ cmake -S NativeSrc -B NativeSrc/build -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_
 cmake --build NativeSrc/build --config Release --parallel
 ```
 
-Android builds produce both Pathfinder JNI and NanoVG. Install NDK 27.2.12479018 and check out LWJGL 3.4.1 (commit `b800ccffab14396fc529ddb6c931b7c5c5226763`) into `../lwjgl3`; its version must match `gradle/libs.versions.toml`. Build ARM64 as follows, or change the ABI to `x86_64`:
+Install NDK 27.2.12479018 for the Android build. Use the following configuration for ARM64, or change the ABI to `x86_64`.
 
 ```bash
 cmake -S NativeSrc -B NativeSrc/build-android \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
   -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
-  -DV5_LWJGL_SOURCE_DIR="$PWD/../lwjgl3" -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_BUILD_TYPE=Release
 cmake --build NativeSrc/build-android --config Release --parallel
 ```
 
-Copy the generated `V5PathJNI` library into its matching path above before running Gradle. Android also requires `nanovg/liblwjgl_nanovg.so`. Local validation only needs the current platform libraries; a complete cross-platform JAR requires every file above. Startup, GUI rendering, and pathfinding on the added platforms still require validation on their respective devices.
+Copy the generated `V5PathJNI` library into its matching path above before running Gradle. Local validation only needs the current platform library. A complete cross-platform JAR requires all eight files. Verify startup, GUI rendering and pathfinding on each target device.
 
 ### GitHub Actions
 
-- **Build**: restores the JNI bundle by source hash when possible; on a cache miss it builds the required Linux, macOS, Windows, and Android native targets first, then builds Minecraft 26.2 and 26.3 and uploads the final JAR artifacts.
+- **Build** publishes one JAR per Minecraft version (26.2 and 26.3). A verified JNI cache hit includes both Windows architectures in the universal JAR. On a cache miss, branch and pull request builds can publish Windows-only JARs as soon as the x64 and ARM64 DLLs are ready, independently of the remaining platforms. Packaging checks native binaries, shaders and embedded dependencies before upload.
 - **Native builders**: reusable Linux, macOS, Windows, and Android workflows used by Build and Release. Generated JNI files are never committed back to the repository.
 - **Release**: runs only for tag pushes, always rebuilds all JNI targets from source, builds Minecraft 26.2 and 26.3 using the tag as the mod version, and publishes both JARs to the matching GitHub Release.
 

@@ -2,6 +2,7 @@ package com.chattriggers.ctjs.internal.utils
 
 import com.chattriggers.ctjs.api.client.KeyBind
 import com.chattriggers.ctjs.api.commands.DynamicCommands
+import com.chattriggers.ctjs.api.render.GuiPipelines
 import com.chattriggers.ctjs.internal.commands.CTCommand
 import com.chattriggers.ctjs.internal.commands.StaticCommand
 import com.chattriggers.ctjs.internal.engine.module.ModuleUpdater
@@ -19,7 +20,7 @@ internal interface Initializer {
             KeyBind,
             ModuleUpdater,
             MouseListener,
-            NanoVGPIPInitializer,
+            GuiPipelines,
             StaticCommand
         )
     }

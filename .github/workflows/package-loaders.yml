@@ -1,0 +1,94 @@
+name: Package loaders
+
+on:
+  workflow_call:
+    inputs:
+      windows-only:
+        type: boolean
+        default: false
+      cache-hit:
+        type: boolean
+        default: false
+      cache-key:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Minecraft 26.2 and 26.3
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+          cache-dependency-path: |
+            **/*.gradle.kts
+            gradle.properties
+            gradle/libs.versions.toml
+            gradle/wrapper/gradle-wrapper.properties
+            stonecutter.properties.toml
+
+      - name: Restore complete JNI bundle
+        if: inputs.cache-hit
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/main/resources/assets/v5/natives
+          key: ${{ inputs.cache-key }}
+          fail-on-cache-miss: true
+
+      - name: Collect JNI libraries built for this commit
+        if: "!inputs.cache-hit"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.windows-only && 'jni-windows-*' || 'jni-*' }}
+          merge-multiple: true
+          path: src/main/resources/assets/v5/natives
+
+      - name: Build both versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(-PreleaseBuild)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^[a-zA-Z0-9._+-]+$ ]]
+            args+=("-Pmod_version=$GITHUB_REF_NAME")
+          fi
+          bash ./gradlew build --no-daemon "${args[@]}"
+
+      - name: Check packaged natives, shaders and dependencies
+        id: stage
+        env:
+          WINDOWS_ONLY: ${{ inputs.windows-only }}
+        run: python3 .github/scripts/stage-loaders.py
+
+      - name: Cache the verified cross-platform bundle
+        if: github.ref_type != 'tag' && !inputs.windows-only && !inputs.cache-hit
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/main/resources/assets/v5/natives
+          key: ${{ inputs.cache-key }}
+
+      - name: Upload Minecraft 26.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.stage.outputs.prefix }}-26.2
+          path: staged/*-26.2.jar
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload Minecraft 26.3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.stage.outputs.prefix }}-26.3
+          path: staged/*-26.3.jar
+          if-no-files-found: error
+          overwrite: true

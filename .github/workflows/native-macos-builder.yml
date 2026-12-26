@@ -13,13 +13,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup Java 25
-        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
@@ -40,7 +39,7 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           cmake --build NativeSrc/build-x86_64 --config Release --parallel
 
-      - name: Stage native cache
+      - name: Stage pathfinder JNI
         run: |
           mkdir -p artifact/macos/arm64 artifact/macos/x86_64
           cp NativeSrc/build-arm64/V5PathJNI.dylib artifact/macos/arm64/V5PathJNI.dylib
@@ -48,8 +47,11 @@ jobs:
           lipo -info artifact/macos/arm64/V5PathJNI.dylib
           lipo -info artifact/macos/x86_64/V5PathJNI.dylib
 
-      - name: Cache macOS natives for caller
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      - name: Upload pathfinder JNI
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: artifact/macos
-          key: v5-native-run-${{ github.run_id }}-macos
+          name: jni-macos
+          path: artifact/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

@@ -33,8 +33,10 @@ class CTJS : ClientModInitializer {
         Console.onConsoleSettingsChanged(Config.ConsoleSettings.make())
 
         ClientLifecycleEvents.CLIENT_STOPPING.register { _ ->
-            Render2D.destroy()
             TriggerType.GAME_UNLOAD.triggerAll()
+            Render2D.destroy()
+            images.toList().forEach(Image::destroy)
+            Config.writeData()
             Console.close()
         }
     }

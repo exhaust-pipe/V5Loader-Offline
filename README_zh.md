@@ -13,7 +13,7 @@
 - 不自动下载更新。
 - 阻止远程图片加载。
 - 脚本输出保留在本机。只读控制台通过单向管道接收输出，不监听网络端口，也不能执行 JS。
-- gui渲染回退到旧版本的 NanoVG 进行，不下载新版本使用的 Skija
+- HUD 和菜单使用 Minecraft 原生界面队列、渲染管线和纹理，无需下载额外的图形库或原生渲染器。
 
 ## 支持的 Minecraft 版本
 
@@ -25,7 +25,11 @@
 
 Fabric API 版本由 Stonecutter 根据 Minecraft 版本自动选择。
 
-离线版的 NanoVG 渲染器需要 OpenGL。Minecraft 26.3 请使用 OpenGL 渲染后端。
+Minecraft 26.2 和 26.3 可使用游戏自带的 Vulkan 或 OpenGL 后端。请同时更新 Loader 和配套脚本，确保本地 PNG 图标齐全。
+
+`Render2D` 在游戏收集界面元素时提交绘制内容。`NVG` 别名会把常用绘制调用转给 `Render2D`。不再支持直接传入 OpenGL 纹理 ID、手动控制 NanoVG 帧或使用旧画中画渲染器。自定义图标请使用本地 PNG。内置 OTF 字体和本地 GIF 使用游戏自带的 LWJGL STB 解码。
+
+Loader 不再内置 Elementa、UniversalCraft 或 Vigilance。脚本可直接使用 `Gui`、`Keyboard` 和 `Config`。如果脚本直接导入了 `gg.essential.*`，请更新相应调用。需要显式传入矩阵栈时，`Render2D.pushMatrix` 接受原版 `PoseStack`。
 
 ## 安装
 
@@ -51,6 +55,7 @@ Fabric API 版本由 Stonecutter 根据 Minecraft 版本自动选择。
 ## 使用
 
 - `/v5` 打开 V5 界面。
+- `/ct config` 使用原版控件，设置仍保存在 `config/ChatTriggers.toml` 中。要应用 **Colors** 页设置的文字和背景颜色，请在 **Console** 页启用 **Use custom console theme**。
 - `/ct load` 重新加载本地脚本；动态 mixin 变更仍需要重启游戏。
 - 用户脚本放在 `config/ChatTriggers/modules/V5Config/UserScripts/`。
 - `/ct console` 打开独立窗口，显示最近的脚本输出。点击 **Copy** 可复制选中文本，未选中时复制全部内容。**Clear** 清空窗口。即使窗口无法启动，完整日志仍写入 `logs/latest.log`。
@@ -78,18 +83,16 @@ V5-Offline-2.4.0-offline-26.2.jar
 V5-Offline-2.4.0-offline-26.3.jar
 ```
 
-构建阶段会从 Maven／Gradle 仓库解析依赖，并取得 Windows、Linux、macOS 的 x86_64／ARM64 NanoVG 运行库。Android NanoVG 从同版本 LWJGL 源码编译。原生库均随 Mod 打包，游戏运行时无需下载。
+构建阶段从 Maven 和 Gradle 仓库解析依赖。项目自行构建的原生库只用于寻路。
 
 ### Native Pathfinder JNI
 
-仓库不保存生成后的 Pathfinder JNI 二进制文件。完整 Mod 包含八个平台的寻路 JNI，以及两份 Android NanoVG 库：
+仓库不保存生成的 Pathfinder JNI 二进制文件。完整发布包包含以下八个平台的寻路库。
 
 ```text
 src/main/resources/assets/v5/natives/
 ├─ android/arm64/V5PathJNI.so
-├─ android/arm64/liblwjgl_nanovg.so
 ├─ android/x86_64/V5PathJNI.so
-├─ android/x86_64/liblwjgl_nanovg.so
 ├─ linux/arm64/V5PathJNI.so
 ├─ linux/x86_64/V5PathJNI.so
 ├─ macos/arm64/V5PathJNI.dylib
@@ -98,7 +101,7 @@ src/main/resources/assets/v5/natives/
 └─ windows/x86_64/V5PathJNI.dll
 ```
 
-Windows 使用静态 MSVC runtime，使 JNI DLL 不依赖目标机器额外安装 Visual C++ Redistributable。Android 使用静态 libc++，最低 API 24，并支持 16 KB 内存页。Android 启动器仍须提供 Java 25、匹配的 LWJGL 核心库和兼容 OpenGL 3 的 Minecraft 渲染环境；本项目不提供独立 Android 应用。
+Windows 使用静态 MSVC runtime，使 JNI DLL 不依赖目标机器额外安装 Visual C++ Redistributable。Android 使用静态 libc++，最低 API 24，并支持 16 KB 内存页。Android 启动器仍须提供 Java 25、Minecraft 所需的 LWJGL 库和兼容的图形后端。
 
 Windows ARM64 的 JNI builder 使用 Temurin 21 的头文件和导入库，因为该平台暂无 Temurin 25。Minecraft Mod 的编译和运行仍需要 Java 25。
 
@@ -116,22 +119,22 @@ cmake -S NativeSrc -B NativeSrc/build -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_
 cmake --build NativeSrc/build --config Release --parallel
 ```
 
-Android 构建同时生成寻路 JNI 和 NanoVG。准备 NDK 27.2.12479018，并将 LWJGL 3.4.1（提交 `b800ccffab14396fc529ddb6c931b7c5c5226763`）源码放入 `../lwjgl3`；此版本必须与 `gradle/libs.versions.toml` 一致。以下构建 ARM64，x86_64 则将 ABI 改为 `x86_64`：
+Android 构建需要 NDK 27.2.12479018。以下命令用于 ARM64，构建 x86_64 时将 ABI 改为 `x86_64`。
 
 ```bash
 cmake -S NativeSrc -B NativeSrc/build-android \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
   -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
-  -DV5_LWJGL_SOURCE_DIR="$PWD/../lwjgl3" -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_BUILD_TYPE=Release
 cmake --build NativeSrc/build-android --config Release --parallel
 ```
 
-构建完成后，将 `V5PathJNI` 库复制到上方对应目录；Android 还需要复制 `nanovg/liblwjgl_nanovg.so`，再运行 Gradle。仅在本机验证时只需当前平台的库；完整跨平台 JAR 需要上面全部文件。新增平台的实际启动、GUI 和寻路仍需对应设备验证。
+构建完成后，将 `V5PathJNI` 库复制到上方对应目录，再运行 Gradle。本机验证只需当前平台的库。完整跨平台 JAR 需要上面全部八个文件。各平台的启动、GUI 和寻路仍需在对应设备上验证。
 
 ### GitHub Actions
 
-- **Build**：优先按源码哈希恢复 JNI bundle；缓存未命中时才构建 Linux、macOS、Windows、Android 原生库，然后统一构建 Minecraft 26.2 和 26.3 并上传最终 JAR artifacts。
+- **Build** 分别为 Minecraft 26.2 和 26.3 生成 JAR。命中已校验的 JNI 缓存时，通用包包含 Windows x64 和 ARM64 两种架构。缓存未命中时，分支和 PR 构建会在两个 Windows DLL 就绪后单独打包 Windows 版本，无须等待其他平台。上传前会校验原生库、着色器和内嵌依赖。
 - **Native builders**：Linux、macOS、Windows、Android 的 reusable workflow，由 Build 和 Release 调用；生成的 JNI 文件不会提交回仓库。
 - **Release**：仅在 push tag 时运行，始终从源码重编全部 JNI，再使用 tag 作为 Mod 版本构建 Minecraft 26.2 和 26.3，并发布到对应 GitHub Release。
 

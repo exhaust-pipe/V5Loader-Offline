@@ -130,7 +130,7 @@ object ConsoleHostProcess {
         }
         this.settings = settings
         settingsChanged = true
-        // Mixin errors can arrive before Vigilance has loaded the user's preferences.
+        // Mixin errors can arrive before the user's preferences are loaded.
         if (initial && lastError != null && settings.openConsoleOnError) requestWindow(ConsoleWindow.SHOW)
         changed.signal()
     }

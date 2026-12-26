@@ -270,7 +270,8 @@ class Processor(environment: SymbolProcessorEnvironment) : SymbolProcessor {
         if (property.docString != null)
             append(formatDocString(property.docString!!))
 
-        if (property.isAnnotationPresent(JvmField::class) || (property.getter == null && property.setter == null)) {
+        if (Modifier.CONST in property.modifiers || property.isAnnotationPresent(JvmField::class) ||
+            (property.getter == null && property.setter == null)) {
             appendLine(buildString {
                 append(property.simpleName.asString())
                 append(": ")
@@ -482,7 +483,7 @@ class Processor(environment: SymbolProcessorEnvironment) : SymbolProcessor {
             qualifiedName?.asString()
         }
 
-    fun KSPropertyDeclaration.isStatic() = Modifier.JAVA_STATIC in modifiers ||
+    fun KSPropertyDeclaration.isStatic() = Modifier.JAVA_STATIC in modifiers || Modifier.CONST in modifiers ||
         isAnnotationPresent(JvmStatic::class) ||
         isAnnotationPresent(JvmField::class)
 

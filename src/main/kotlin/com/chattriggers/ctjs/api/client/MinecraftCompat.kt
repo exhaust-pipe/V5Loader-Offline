@@ -1,9 +1,5 @@
 package com.chattriggers.ctjs.api.client
 
-//? if >=26.2 {
-import com.chattriggers.ctjs.internal.mixins.GameRendererAccessor
-import com.chattriggers.ctjs.internal.utils.asMixin
-//?}
 import com.mojang.blaze3d.pipeline.RenderTarget
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
@@ -15,8 +11,6 @@ import net.minecraft.client.gui.components.toasts.ToastManager
 import net.minecraft.client.gui.screens.Overlay
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.GameRenderer
-import net.minecraft.client.renderer.SubmitNodeStorage
-import net.minecraft.client.renderer.state.GameRenderState
 import net.minecraft.network.chat.Component
 
 //? if <26.2 {
@@ -29,8 +23,6 @@ import net.minecraft.network.chat.Component
     fun mainCamera(renderer: GameRenderer): Camera = renderer.mainCamera
     fun mainRenderTarget(minecraft: Minecraft): RenderTarget = minecraft.mainRenderTarget
     fun reloadLevelRenderer(minecraft: Minecraft) = minecraft.levelRenderer.allChanged()
-    fun submitNodeStorage(renderer: GameRenderer): SubmitNodeStorage = renderer.submitNodeStorage
-    fun gameRenderState(renderer: GameRenderer): GameRenderState = renderer.gameRenderState
     fun isSingleplayer(minecraft: Minecraft): Boolean = minecraft.isSingleplayer
 }
 
@@ -49,9 +41,6 @@ internal object MinecraftCompat {
     fun mainCamera(renderer: GameRenderer): Camera = renderer.mainCamera()
     fun mainRenderTarget(minecraft: Minecraft): RenderTarget = minecraft.gameRenderer.mainRenderTarget()
     fun reloadLevelRenderer(minecraft: Minecraft) = minecraft.levelExtractor.allChanged()
-    fun submitNodeStorage(renderer: GameRenderer): SubmitNodeStorage =
-        renderer.asMixin<GameRendererAccessor>().handAndScreenSubmitNodeStorage
-    fun gameRenderState(renderer: GameRenderer): GameRenderState = renderer.gameRenderState()
     fun isSingleplayer(minecraft: Minecraft): Boolean = minecraft.hasSingleplayerServer()
 }
 

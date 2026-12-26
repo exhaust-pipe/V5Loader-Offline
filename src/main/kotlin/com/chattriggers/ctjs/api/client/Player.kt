@@ -12,8 +12,8 @@ import com.chattriggers.ctjs.api.world.Scoreboard
 import com.chattriggers.ctjs.api.world.World
 import com.chattriggers.ctjs.api.world.block.BlockFace
 import com.chattriggers.ctjs.api.world.block.BlockPos
-import gg.essential.universal.UMath
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.EntityHitResult
@@ -110,7 +110,7 @@ object Player {
      * @return the player's camera pitch
      */
     @JvmStatic
-    fun getPitch(): Double = UMath.wrapAngleTo180(toMC()?.xRot?.toDouble() ?: 0.0)
+    fun getPitch(): Double = Mth.wrapDegrees(toMC()?.xRot?.toDouble() ?: 0.0)
 
     /**
      * Gets the player's camera yaw.
@@ -118,7 +118,7 @@ object Player {
      * @return the player's camera yaw
      */
     @JvmStatic
-    fun getYaw(): Double = UMath.wrapAngleTo180(toMC()?.yRot?.toDouble() ?: 0.0)
+    fun getYaw(): Double = Mth.wrapDegrees(toMC()?.yRot?.toDouble() ?: 0.0)
 
     /**
      * Gets the player's username.
