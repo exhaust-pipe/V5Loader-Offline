@@ -26,8 +26,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object Render2D : GuiRendererBackend() {
-    private val NEWLINE_REGEX = """\n|\r\n?""".toRegex()
-
     private var matrixStack = PoseStack()
     private val matrixStackStack = ArrayDeque<PoseStack>()
 
@@ -229,14 +227,18 @@ object Render2D : GuiRendererBackend() {
         color: Long = WHITE,
         shadow: Boolean = false,
     ) {
-        val fr = getFontRenderer()
-        var newY = y
-        DrawContextHolder.currentContext?.let { context ->
-            splitText(text).lines.forEach {
-                context.text(fr, it, x.roundToInt(), newY.roundToInt(), color.toInt(), shadow)
-                newY += fr.lineHeight
-            }
+        val context = DrawContextHolder.currentContext ?: return
+        val font = getFontRenderer()
+        val colored = if ('&' in text) ChatLib.addColor(text) else text
+        val left = x.roundToInt()
+        if ('\n' !in colored && '\r' !in colored) {
+            context.text(font, colored, left, y.roundToInt(), color.toInt(), shadow)
             return
+        }
+        var lineY = y
+        for (line in colored.lineSequence()) {
+            context.text(font, line, left, lineY.roundToInt(), color.toInt(), shadow)
+            lineY += font.lineHeight
         }
     }
 
@@ -244,17 +246,6 @@ object Render2D : GuiRendererBackend() {
     @JvmOverloads
     fun drawStringWithShadow(text: String, x: Float, y: Float, color: Long = WHITE) =
         drawString(text, x, y, color, shadow = true)
-
-    internal data class TextLines(val lines: List<String>, val width: Float, val height: Float)
-
-    internal fun splitText(text: String): TextLines {
-        val lines = ChatLib.addColor(text).split(NEWLINE_REGEX)
-        return TextLines(
-            lines,
-            lines.maxOf { getFontRenderer().width(it) }.toFloat(),
-            (getFontRenderer().lineHeight * lines.size + (lines.size - 1)).toFloat(),
-        )
-    }
 
     // Rhino looks up instance methods before static methods. Keep both overloads in the same group.
     @JvmStatic

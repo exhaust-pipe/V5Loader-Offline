@@ -19,6 +19,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
+import net.minecraft.client.renderer.state.gui.GuiRenderState
 import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
@@ -65,24 +66,79 @@ internal object GuiPipelines : Initializer {
 internal fun DynamicTexture.guiTexture(): TextureSetup =
     TextureSetup.singleTexture(textureView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
 
+internal class GuiBatches(private val state: GuiRenderState) {
+    interface Owner {
+        fun v5Batches(): GuiBatches
+    }
+
+    private var pending: Batch? = null
+
+    fun submit(pipeline: RenderPipeline, texture: TextureSetup, clip: ScreenRectangle?, bounds: ScreenRectangle, build: (VertexConsumer) -> Unit) {
+        val batch = pending
+        if (batch != null && batch.pipeline() === pipeline && batch.textureSetup() == texture && batch.scissorArea() == clip) {
+            batch.append(bounds, build)
+        } else {
+            flush()
+            pending = Batch(pipeline, texture, clip, bounds, build)
+        }
+    }
+
+    fun flush() {
+        val batch = pending ?: return
+        pending = null
+        state.addGuiElement(batch)
+    }
+
+    // Vanilla chooses a layer from the final bounds. Never extend a batch after submission.
+    private class Batch(
+        private val pipeline: RenderPipeline, private val texture: TextureSetup, private val clip: ScreenRectangle?,
+        private var area: ScreenRectangle, private val first: (VertexConsumer) -> Unit,
+    ) : GuiElementRenderState {
+        private var rest: ArrayList<(VertexConsumer) -> Unit>? = null
+
+        fun append(bounds: ScreenRectangle, build: (VertexConsumer) -> Unit) {
+            if (!area.encompasses(bounds)) {
+                val left = minOf(area.left(), bounds.left())
+                val top = minOf(area.top(), bounds.top())
+                area = ScreenRectangle(left, top, maxOf(area.right(), bounds.right()) - left, maxOf(area.bottom(), bounds.bottom()) - top)
+            }
+            val commands = rest ?: ArrayList<(VertexConsumer) -> Unit>(4).also { rest = it }
+            commands.add(build)
+        }
+
+        override fun pipeline() = pipeline
+        override fun textureSetup() = texture
+        override fun scissorArea() = clip
+        override fun bounds() = area
+        override fun buildVertices(consumer: VertexConsumer) {
+            first(consumer)
+            rest?.forEach { it(consumer) }
+        }
+    }
+}
+
+internal val GuiGraphicsExtractor.batches get() = (guiRenderState as GuiBatches.Owner).v5Batches()
+
+private val identityPose = Matrix3x2f()
+
+// Deferred vertices need a stable pose. Only share the identity, and treat snapshots as read-only.
+internal fun GuiGraphicsExtractor.snapshotPose(): Matrix3x2f {
+    val current = pose()
+    return if (current.equals(identityPose, 0f)) identityPose else Matrix3x2f(current)
+}
+
 internal fun GuiGraphicsExtractor.submit(
     pose: Matrix3x2f, x: Float, y: Float, width: Float, height: Float,
     pipeline: RenderPipeline, texture: TextureSetup, build: (VertexConsumer) -> Unit,
 ) {
     val left = floor(x).toInt()
     val top = floor(y).toInt()
-    val area = ScreenRectangle(left, top, ceil(x + width).toInt() - left, ceil(y + height).toInt() - top)
-        .transformMaxBounds(pose)
+    val rect = ScreenRectangle(left, top, ceil(x + width).toInt() - left, ceil(y + height).toInt() - top)
+    val area = if (pose === identityPose) rect else rect.transformMaxBounds(pose)
     val clip = scissorStack.peek()
-    val bounds = if (clip == null) area else area.intersection(clip) ?: return
+    val bounds = if (clip == null || clip.encompasses(area)) area else area.intersection(clip) ?: return
     if (bounds.width <= 0 || bounds.height <= 0) return
-    guiRenderState.addGuiElement(object : GuiElementRenderState {
-        override fun pipeline() = pipeline
-        override fun textureSetup() = texture
-        override fun scissorArea() = clip
-        override fun bounds() = bounds
-        override fun buildVertices(consumer: VertexConsumer) = build(consumer)
-    })
+    batches.submit(pipeline, texture, clip, bounds, build)
 }
 
 internal fun GuiGraphicsExtractor.shape(
@@ -90,7 +146,7 @@ internal fun GuiGraphicsExtractor.shape(
     tl: Float = 0f, tr: Float = tl, br: Float = tl, bl: Float = tl,
     edge: Float = 0f, endColor: Int = color, direction: Any? = null,
     pipeline: RenderPipeline = GuiPipelines.shape, texture: TextureSetup = TextureSetup.noTexture(),
-    pose: Matrix3x2f = Matrix3x2f(pose()),
+    pose: Matrix3x2f = snapshotPose(),
 ) {
     if (width <= 0f || height <= 0f || (color or endColor) ushr 24 == 0) return
     val limit = min(width, height) * 0.5f
@@ -105,38 +161,29 @@ internal fun GuiGraphicsExtractor.shape(
     val cx = x + width * 0.5f
     val cy = y + height * 0.5f
 
-    var topLeft = color
-    var topRight = endColor
-    var bottomLeft = color
-    var bottomRight = endColor
-    if (color != endColor) {
-        when (direction.toString()) {
-            "TopToBottom" -> {
-                topRight = color
-                bottomLeft = endColor
-            }
-            "TopLeftToBottomRight", "BottomLeftToTopRight" -> {
-                val t = width * width / (width * width + height * height)
-                topRight = ARGB.linearLerp(t, color, endColor)
-                bottomLeft = ARGB.linearLerp(1f - t, color, endColor)
-                if (direction.toString() == "BottomLeftToTopRight") {
-                    topLeft = bottomLeft
-                    bottomRight = topRight
-                    bottomLeft = color
-                    topRight = endColor
-                }
-            }
-        }
-    }
-
+    val gradient = if (color == endColor) null else direction.toString()
     submit(pose, x - padding, y - padding, halfW * 2f, halfH * 2f, pipeline, texture) { vertices ->
         fun vertex(dx: Float, dy: Float, tint: Int) {
             vertices.addVertexWith2DPose(pose, cx + dx, cy + dy)
                 .setColor(tint).setUv(dx, dy).setUv1(r0, r1).setUv2(r2, r3).setLineWidth(edge)
         }
-        vertex(-halfW, -halfH, topLeft)
-        vertex(-halfW, halfH, bottomLeft)
-        vertex(halfW, halfH, bottomRight)
-        vertex(halfW, -halfH, topRight)
+        fun quad(topLeft: Int, topRight: Int, bottomRight: Int, bottomLeft: Int) {
+            vertex(-halfW, -halfH, topLeft)
+            vertex(-halfW, halfH, bottomLeft)
+            vertex(halfW, halfH, bottomRight)
+            vertex(halfW, -halfH, topRight)
+        }
+
+        when (gradient) {
+            "TopToBottom" -> quad(color, color, endColor, endColor)
+            "TopLeftToBottomRight", "BottomLeftToTopRight" -> {
+                val t = width * width / (width * width + height * height)
+                val alongX = ARGB.linearLerp(t, color, endColor)
+                val alongY = ARGB.linearLerp(1f - t, color, endColor)
+                if (gradient == "BottomLeftToTopRight") quad(alongY, endColor, alongX, color)
+                else quad(color, alongX, endColor, alongY)
+            }
+            else -> quad(color, endColor, endColor, color)
+        }
     }
 }

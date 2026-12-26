@@ -8,7 +8,13 @@ object DrawContextHolder {
     @JvmStatic
     var currentContext: GuiGraphicsExtractor?
         get() = context.get()
-        set(value) { context.set(value) }
+        set(value) {
+            try {
+                context.get()?.batches?.flush()
+            } finally {
+                context.set(value)
+            }
+        }
 
     inline fun <T> withContext(context: GuiGraphicsExtractor, block: () -> T): T {
         val previous = currentContext

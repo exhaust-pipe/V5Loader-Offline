@@ -4,6 +4,9 @@ import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.client.Client
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.renderer.state.gui.BlitRenderState
 import net.minecraft.client.renderer.texture.DynamicTexture
 import java.awt.image.BufferedImage
 import java.io.File
@@ -29,7 +32,16 @@ class Image(var image: BufferedImage?) {
 
     internal fun blit(context: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
         val source = texture ?: return
-        context.blit(source.textureView, source.sampler, x, y, x + width, y + height, 0f, 1f, 0f, 1f)
+        // A vanilla toast can draw an image outside a script scope, with no pending-batch flush.
+        if (context !== DrawContextHolder.currentContext) {
+            context.blit(source.textureView, source.sampler, x, y, x + width, y + height, 0f, 1f, 0f, 1f)
+            return
+        }
+        val setup = TextureSetup.singleTexture(source.textureView, source.sampler)
+        val clip = context.scissorStack.peek()
+        val blit = BlitRenderState(RenderPipelines.GUI_TEXTURED, setup, context.snapshotPose(),
+            x, y, x + width, y + height, 0f, 1f, 0f, 1f, -1, clip)
+        context.batches.submit(blit.pipeline(), setup, clip, blit.bounds() ?: return) { blit.buildVertices(it) }
     }
 
     fun destroy() {
