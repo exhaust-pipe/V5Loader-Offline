@@ -20,7 +20,7 @@ jobs:
           - arch: arm64
             runner: windows-11-arm
             java_arch: aarch64
-            # Temurin 25 is unavailable on Windows ARM64; JNI only needs the stable JDK headers and import libraries.
+            # The Windows ARM64 runner provides Temurin 21 with compatible JNI headers.
             java_version: 21
             cmake_arch: ARM64
     runs-on: ${{ matrix.runner }}

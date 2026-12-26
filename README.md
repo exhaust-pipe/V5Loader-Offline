@@ -103,7 +103,7 @@ src/main/resources/assets/v5/natives/
 
 Windows uses the static MSVC runtime so the JNI DLL does not require a separately installed Visual C++ Redistributable. Android uses static libc++, targets API 24 or newer, and supports 16 KB memory pages. The Android launcher must provide Java 25, Minecraft’s LWJGL libraries and a compatible graphics backend.
 
-The Windows ARM64 JNI builder uses Temurin 21 headers and import libraries because Temurin 25 is unavailable for that platform. Compiling and running the Minecraft mod still requires Java 25.
+The Windows ARM64 JNI builder uses the runner’s Temurin 21 headers. Each native library receives its JNI interface from the running JVM. Compiling and running the Minecraft mod still requires Java 25.
 
 For local JNI builds, use the same CMake configuration as the Actions builders. On Linux:
 

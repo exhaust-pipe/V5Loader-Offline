@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   macos-builder:
-    runs-on: macos-15
+    runs-on: macos-26-intel
 
     steps:
       - name: Checkout
@@ -23,29 +23,20 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - name: Build arm64 native library
+      - name: Build and verify both macOS architectures
         run: |
-          cmake -S NativeSrc -B NativeSrc/build-arm64 \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build NativeSrc/build-arm64 --config Release --parallel
-
-      - name: Build x86_64 native library
-        run: |
-          cmake -S NativeSrc -B NativeSrc/build-x86_64 \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build NativeSrc/build-x86_64 --config Release --parallel
-
-      - name: Stage pathfinder JNI
-        run: |
-          mkdir -p artifact/macos/arm64 artifact/macos/x86_64
-          cp NativeSrc/build-arm64/V5PathJNI.dylib artifact/macos/arm64/V5PathJNI.dylib
-          cp NativeSrc/build-x86_64/V5PathJNI.dylib artifact/macos/x86_64/V5PathJNI.dylib
-          lipo -info artifact/macos/arm64/V5PathJNI.dylib
-          lipo -info artifact/macos/x86_64/V5PathJNI.dylib
+          set -euo pipefail
+          for arch in arm64 x86_64; do
+            cmake -S NativeSrc -B "NativeSrc/build-$arch" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES="$arch" \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            cmake --build "NativeSrc/build-$arch" --config Release --parallel
+            lib="NativeSrc/build-$arch/V5PathJNI.dylib"
+            lipo "$lib" -verify_arch "$arch"
+            mkdir -p "artifact/macos/$arch"
+            cp "$lib" "artifact/macos/$arch/"
+          done
 
       - name: Upload pathfinder JNI
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
