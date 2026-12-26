@@ -36,6 +36,7 @@ import com.mojang.realmsclient.RealmsMainScreen
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerGamePacketListener
 import net.minecraft.network.chat.Component
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import org.mozilla.javascript.Callable
@@ -56,9 +57,19 @@ object Client {
     @JvmStatic @Volatile var isUngrabbed = false
     @JvmStatic @Volatile var isInputLocked = false
     @JvmStatic @Volatile var isMacroEnabled = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (muteGame) refreshMacroVolume()
+        }
     @JvmStatic @Volatile var isForcePerspective = false
     @JvmStatic @Volatile var limitFps = false
     @JvmStatic @Volatile var muteGame = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isMacroEnabled) refreshMacroVolume()
+        }
     @JvmStatic @Volatile var renderLimiter = RenderLimiter.OFF
     @Volatile private var cameraYaw: Float? = null
     @Volatile private var cameraPitch: Float? = null
@@ -78,6 +89,11 @@ object Client {
 
     @JvmField
     val camera = CameraWrapper()
+
+    private fun refreshMacroVolume() {
+        val minecraft = getMinecraft()
+        minecraft.execute { minecraft.soundManager.refreshCategoryVolume(SoundSource.MASTER) }
+    }
 
     @JvmStatic
     fun setCameraRotation(yaw: Float, pitch: Float) {
@@ -165,6 +181,7 @@ object Client {
     @JvmOverloads
     fun disconnect(reason: String = "Disconnected by script", source: String = "script") {
         scheduleTask {
+            isMacroEnabled = false
             GameState.markActive("script", source)
             World.toMC()?.disconnect(Component.literal(reason))
 
