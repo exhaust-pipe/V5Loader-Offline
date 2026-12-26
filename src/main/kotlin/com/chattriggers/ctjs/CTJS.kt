@@ -65,7 +65,8 @@ class CTJS : ClientModInitializer {
             isLoaded && generation == scriptGeneration
 
         @Volatile
-        private var isReloading = false
+        internal var isReloading = false
+            private set
 
         internal val images = mutableListOf<Image>()
         internal val sounds = mutableListOf<Sound>()
