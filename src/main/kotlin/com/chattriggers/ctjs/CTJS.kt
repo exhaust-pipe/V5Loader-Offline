@@ -88,6 +88,7 @@ class CTJS : ClientModInitializer {
             Client.limitFps = false
             Client.muteGame = false
             Client.renderLimiter = Client.RenderLimiter.OFF
+            Client.setPausedModOverlays(emptyArray())
             Client.clearCameraRotation()
             Client.cameraPosition = null
             Client.freelookDistance = 4.0

@@ -71,6 +71,7 @@ object Client {
             if (isMacroEnabled) refreshMacroVolume()
         }
     @JvmStatic @Volatile var renderLimiter = RenderLimiter.OFF
+    @Volatile private var pausedModOverlays = emptySet<String>()
     @Volatile private var cameraYaw: Float? = null
     @Volatile private var cameraPitch: Float? = null
     @JvmStatic @Volatile var cameraPosition: Vec3? = null
@@ -94,6 +95,14 @@ object Client {
         val minecraft = getMinecraft()
         minecraft.execute { minecraft.soundManager.refreshCategoryVolume(SoundSource.MASTER) }
     }
+
+    @JvmStatic
+    fun setPausedModOverlays(modIds: Array<String>) {
+        pausedModOverlays = modIds.toSet()
+    }
+
+    @JvmStatic
+    fun shouldPauseModOverlays(modId: String): Boolean = isMacroEnabled && modId in pausedModOverlays
 
     @JvmStatic
     fun setCameraRotation(yaw: Float, pitch: Float) {
