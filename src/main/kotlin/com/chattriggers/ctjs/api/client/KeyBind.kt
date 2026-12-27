@@ -63,9 +63,6 @@ class KeyBind {
                 keyCategory,
             )
 
-            // We need to update the bound key for the KeyBind we just made to the previous binding,
-            // just in case it existed last time the game was opened. This will only matter for the first
-            // time launching the game, as subsequent CT loads will cause possibleDuplicate to be found.
             Client.getMinecraft().options.asMixin<BoundKeyUpdater>().ctjs_updateBoundKey(keyBinding)
             KeyMapping.resetMapping()
 

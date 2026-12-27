@@ -22,7 +22,6 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import java.io.File
-import kotlin.concurrent.thread
 
 class CTJS : ClientModInitializer {
     override fun onInitializeClient() {
@@ -148,23 +147,20 @@ class CTJS : ClientModInitializer {
             val resources = teardown(asCommand = false)
             if (asCommand) ChatLib.chat("&cReloading ChatTriggers...")
 
-            // Complete destruction of the previous generation on the client thread before
-            // replacement modules are allowed to allocate images, sounds, or renderer caches.
+            // Options.load and script registration both mutate Minecraft's key maps.
             Client.scheduleTask {
-                destroyResources(resources)
-                thread(name = "CTJS reload") {
-                    try {
-                        ModuleManager.setup()
-                        Client.getMinecraft().options.load()
-                        isLoaded = true
-                        ModuleManager.entryPass()
+                try {
+                    destroyResources(resources)
+                    ModuleManager.setup()
+                    Client.getMinecraft().options.load()
+                    isLoaded = true
+                    ModuleManager.entryPass()
 
-                        if (asCommand) ChatLib.chat("&aDone reloading!")
-                        TriggerType.GAME_LOAD.triggerAll()
-                        if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
-                    } finally {
-                        isReloading = false
-                    }
+                    if (asCommand) ChatLib.chat("&aDone reloading!")
+                    TriggerType.GAME_LOAD.triggerAll()
+                    if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
+                } finally {
+                    isReloading = false
                 }
             }
         }

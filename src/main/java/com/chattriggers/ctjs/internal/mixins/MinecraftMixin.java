@@ -120,10 +120,9 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "run", at = @At("HEAD"))
     private void injectRun(CallbackInfo ci) {
-        new Thread(() -> {
-            ModuleManager.INSTANCE.entryPass();
-            TriggerType.GAME_LOAD.triggerAll();
-        }).start();
+        // Script entry registers KeyMappings. Finish before the first screen releases keys and saves options.
+        ModuleManager.INSTANCE.entryPass();
+        TriggerType.GAME_LOAD.triggerAll();
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))
