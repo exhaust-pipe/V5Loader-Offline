@@ -16,7 +16,15 @@
     "SkyOceanMarkersMixin",
     "SkyblockAddonsHudMixin",
     "SkyblockAddonsFishingMixin",
-    "SkyblockAddonsOutlinesMixin"
+    "SkyblockAddonsOutlinesMixin",
+    "SkyDiaoHudMixin",
+    "SkyDiaoMarkersMixin",
+    "SkyDiaoWaypointMixin",
+    "SkyDiaoCanyonMixin",
+    "SkyDiaoScanGroupAccessor",
+    "SkyDiaoCrystalScansMixin",
+    "SkyDiaoSlayerScansMixin",
+    "SkyDiaoEndermanMixin"
   ],
   "injectors": { "defaultRequire": 0 }
 }
