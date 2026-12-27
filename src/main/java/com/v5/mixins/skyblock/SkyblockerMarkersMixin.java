@@ -13,15 +13,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
     "de.hysky.skyblocker.skyblock.waypoint.FairySouls",
     "de.hysky.skyblocker.skyblock.waypoint.Relics",
     "de.hysky.skyblocker.skyblock.teleport.TeleportOverlay",
+    "de.hysky.skyblocker.skyblock.GyroOverlay",
     "de.hysky.skyblocker.skyblock.foraging.SweepOverlay",
-    "de.hysky.skyblocker.skyblock.dwarven.CommissionLabels",
+    "de.hysky.skyblocker.skyblock.foraging.galatea.TerracottaPuzzle",
+    "de.hysky.skyblocker.skyblock.foraging.torrhus.DesertTemplePuzzle",
     "de.hysky.skyblocker.skyblock.dwarven.CrystalsLocationsManager",
+    "de.hysky.skyblocker.skyblock.dwarven.NucleusWaypoints",
     "de.hysky.skyblocker.skyblock.dwarven.MetalDetector",
     "de.hysky.skyblocker.skyblock.dwarven.CorpseFinder",
-    "de.hysky.skyblocker.skyblock.dwarven.PickobulusHelper",
-    "de.hysky.skyblocker.skyblock.end.EnderNodes",
-    "de.hysky.skyblocker.skyblock.barn.GlowingMushrooms",
-    "de.hysky.skyblocker.skyblock.hunting.FloorDrops"
+    "de.hysky.skyblocker.skyblock.end.TheEnd",
+    "de.hysky.skyblocker.skyblock.slayers.boss.voidgloom.BeaconHighlighter",
+    "de.hysky.skyblocker.skyblock.rift.EffigyWaypoints",
+    "de.hysky.skyblocker.skyblock.rift.EnigmaSouls",
+    "de.hysky.skyblocker.skyblock.rift.MirrorverseWaypoints"
 }, remap = false)
 abstract class SkyblockerMarkersMixin {
     // Other extraction callbacks, including MobBoundingBoxes, have to drain their queues each frame.

@@ -19,10 +19,7 @@ abstract class SkyblockAddonsHudMixin {
     private void v5$pauseHud(GuiGraphicsExtractor graphics, @Coerce Object feature, float scale, @Coerce Object editButton, CallbackInfo ci) {
         if (editButton != null || !Client.shouldPauseModOverlays("skyblockaddons") || !(feature instanceof Enum<?> entry)) return;
         switch (entry.name()) {
-            case "DEPLOYABLE_STATUS_DISPLAY", "PET_DISPLAY", "ITEM_PICKUP_LOG", "SLAYER_ARMOR_PROGRESS", "DRAGON_STATS_TRACKER" -> ci.cancel();
-            default -> {
-                if (entry.name().endsWith("_SLAYER_TRACKER")) ci.cancel();
-            }
+            case "DEPLOYABLE_STATUS_DISPLAY", "SLAYER_ARMOR_PROGRESS", "SKELETON_BAR", "ENDSTONE_PROTECTOR_DISPLAY" -> ci.cancel();
         }
     }
 }
