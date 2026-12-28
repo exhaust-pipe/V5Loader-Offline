@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.internal.engine.module
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.client.Player
 import com.chattriggers.ctjs.api.message.ChatLib
 import com.chattriggers.ctjs.api.render.Render2D
@@ -17,6 +18,7 @@ object ModulesGui : Screen(net.minecraft.network.chat.Component.literal("Modules
     }
 
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, deltaTicks: Float) {
+        if (CTJS.isReloading) return
         ctx.pose().pushMatrix()
 
         val middle = Render2D.screen.getWidth() / 2
@@ -53,6 +55,7 @@ object ModulesGui : Screen(net.minecraft.network.chat.Component.literal("Modules
     }
 
     override fun mouseClicked(click: MouseButtonEvent, double: Boolean): Boolean {
+        if (CTJS.isReloading) return false
         super.mouseClicked(click, double)
         val mouseX = click.x
         val mouseY = click.y

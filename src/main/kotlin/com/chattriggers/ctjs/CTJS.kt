@@ -22,6 +22,7 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import java.io.File
+import java.util.concurrent.CompletableFuture
 
 class CTJS : ClientModInitializer {
     override fun onInitializeClient() {
@@ -61,7 +62,7 @@ class CTJS : ClientModInitializer {
 
         @JvmStatic
         fun isScriptGenerationCurrent(generation: Long): Boolean =
-            isLoaded && generation == scriptGeneration
+            (isLoaded || isReloading) && generation == scriptGeneration
 
         @Volatile
         internal var isReloading = false
@@ -134,8 +135,9 @@ class CTJS : ClientModInitializer {
 
         @JvmStatic
         fun unload(asCommand: Boolean = true) {
+            if (isReloading) return
             val resources = teardown(asCommand)
-            Client.scheduleTask { destroyResources(resources) }
+            Client.getMinecraft().schedule { destroyResources(resources) }
         }
 
         @JvmStatic
@@ -144,26 +146,32 @@ class CTJS : ClientModInitializer {
             if (isReloading) return
             isReloading = true
 
-            Client.getMinecraft().options.save()
-            val resources = teardown(asCommand = false)
-            if (asCommand) ChatLib.chat("&cReloading ChatTriggers...")
-
-            // Options.load and script registration both mutate Minecraft's key maps.
-            Client.scheduleTask {
+            val minecraft = Client.getMinecraft()
+            CompletableFuture.runAsync({
+                minecraft.options.save()
+                destroyResources(teardown(asCommand = false))
+                minecraft.options.load()
+                if (asCommand) ChatLib.chat("&cReloading ChatTriggers...")
+            }, minecraft::schedule).thenRunAsync {
+                ModuleManager.setup()
+                ModuleManager.entryPass()
+            }.thenRunAsync({
+                KeyBind.finishRegistration()
+                StaticCommand.finishRegistration()
+                DynamicCommands.finishRegistration()
+                isLoaded = true
+                TriggerType.GAME_LOAD.triggerAll()
+                if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
+            }, minecraft).whenCompleteAsync({ _, error ->
                 try {
-                    destroyResources(resources)
-                    ModuleManager.setup()
-                    Client.getMinecraft().options.load()
-                    isLoaded = true
-                    ModuleManager.entryPass()
-
-                    if (asCommand) ChatLib.chat("&aDone reloading!")
-                    TriggerType.GAME_LOAD.triggerAll()
-                    if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
+                    if (error != null) {
+                        Console.printStackTrace(error)
+                        if (asCommand) ChatLib.chat("&cFailed to reload ChatTriggers. See /ct console.")
+                    } else if (asCommand) ChatLib.chat("&aDone reloading!")
                 } finally {
                     isReloading = false
                 }
-            }
+            }, minecraft)
         }
     }
 }

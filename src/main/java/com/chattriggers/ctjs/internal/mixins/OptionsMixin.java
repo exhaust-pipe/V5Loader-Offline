@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.internal.mixins;
 
+import com.chattriggers.ctjs.CTJS;
 import com.chattriggers.ctjs.api.client.Client;
 import com.chattriggers.ctjs.internal.BoundKeyUpdater;
 import com.chattriggers.ctjs.internal.utils.InputCompat;
@@ -56,10 +57,10 @@ public class OptionsMixin implements BoundKeyUpdater {
         return data;
     }
 
-    // Minecraft saves startedCleanly=false before scripts have registered their keys.
+    // Screens can save options before script keys are registered, both at startup and during reload.
     @ModifyArg(method = "save", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;processOptions(Lnet/minecraft/client/Options$FieldAccess;)V"))
     private Options.FieldAccess ctjs$preservePendingKeys(Options.FieldAccess writer) {
-        if (!startedCleanly && !ctjs$pendingKeys.isEmpty()) {
+        if ((!startedCleanly || !CTJS.isLoaded()) && !ctjs$pendingKeys.isEmpty()) {
             for (KeyMapping key : keyMappings) ctjs$pendingKeys.remove("key_" + key.getName());
             ctjs$pendingKeys.forEach(writer::process);
         }

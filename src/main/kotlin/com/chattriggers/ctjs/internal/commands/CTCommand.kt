@@ -51,12 +51,12 @@ internal object CTCommand : Initializer {
             .then(literal("unload").onExecute { CTJS.unload(asCommand = true) })
             .then(literal("files").onExecute { openFileLocation() })
             .then(
-                literal("import")
+                literal("import").requires { !CTJS.isReloading }
                     .then(argument("module", StringArgumentType.string())
                         .onExecute { import(StringArgumentType.getString(it, "module")) })
             )
             .then(
-                literal("delete")
+                literal("delete").requires { !CTJS.isReloading }
                     .then(argument("module", ModuleArgumentType)
                         .onExecute {
                             val module = ModuleArgumentType.getModule(it, "module")
@@ -65,7 +65,7 @@ internal object CTCommand : Initializer {
                             } else ChatLib.chat("&cFailed to delete $module")
                         })
             )
-            .then(literal("modules").onExecute { Client.currentGui.set(ModulesGui) })
+            .then(literal("modules").requires { !CTJS.isReloading }.onExecute { Client.currentGui.set(ModulesGui) })
             .then(literal("console").onExecute { Console.show() })
             .then(literal("config").onExecute { Client.currentGui.set(Config.gui()) })
             .then(

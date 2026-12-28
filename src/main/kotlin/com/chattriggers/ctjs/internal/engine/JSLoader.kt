@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.internal.engine
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.triggers.ITriggerType
 import com.chattriggers.ctjs.api.triggers.Trigger
 import com.chattriggers.ctjs.api.Mappings
@@ -285,6 +286,7 @@ object JSLoader {
     }
 
     private fun execSnapshot(type: ITriggerType, args: Array<out Any?>) {
+        if (!CTJS.isLoaded) return
         val snapshot = getSnapshot(type) ?: return
         if (snapshot.isEmpty()) return
 

@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.api.render
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.client.screenCompat
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -48,10 +49,10 @@ open class GuiRendererBackend {
     }
 
     internal fun release(action: Runnable) {
-        Minecraft.getInstance().execute {
-            deferredRenderWork.add(action)
-            if (DrawContextHolder.currentContext == null) drainRenderWork()
-        }
+        val minecraft = Minecraft.getInstance()
+        if (!minecraft.isSameThread) return minecraft.execute { release(action) }
+        deferredRenderWork.add(action)
+        if (!isDrawing()) drainRenderWork()
     }
 
     fun runDrawables() {
@@ -62,7 +63,7 @@ open class GuiRendererBackend {
     fun isDrawing() = DrawContextHolder.currentContext != null
 
     private fun runFrame(list: List<Runnable>) {
-        if (!isDrawing()) return
+        if (!CTJS.isLoaded || !isDrawing()) return
         for (callback in list) {
             try {
                 Render2D.withMatrix { callback.run() }

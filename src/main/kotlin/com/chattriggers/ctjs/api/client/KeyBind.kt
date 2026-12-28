@@ -1,8 +1,10 @@
 package com.chattriggers.ctjs.api.client
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.triggers.RegularTrigger
 import com.chattriggers.ctjs.api.triggers.TriggerType
 import com.chattriggers.ctjs.api.world.World
+import com.chattriggers.ctjs.engine.printTraceToConsole
 import com.chattriggers.ctjs.internal.BoundKeyUpdater
 import com.chattriggers.ctjs.internal.mixins.OptionsAccessor
 import com.chattriggers.ctjs.internal.mixins.KeyMappingAccessor
@@ -17,7 +19,13 @@ import net.minecraft.resources.Identifier
 import java.util.concurrent.CopyOnWriteArrayList
 
 class KeyBind {
+    private val mapping: Lazy<KeyMapping>
     private val keyBinding: KeyMapping
+        get() {
+            // A script can read its binding before the rest of the module has finished loading.
+            if (!mapping.isInitialized()) Client.getMinecraft().executeBlocking { mapping.value }
+            return mapping.value
+        }
     private var onKeyPress: RegularTrigger? = null
     private var onKeyRelease: RegularTrigger? = null
     private var onKeyDown: RegularTrigger? = null
@@ -34,6 +42,12 @@ class KeyBind {
      */
     @JvmOverloads
     constructor(description: String, keyCode: Int, category: String = "ChatTriggers") {
+        mapping = lazy { createKeyBinding(description, keyCode, category) }
+        if (CTJS.isLoaded) Client.getMinecraft().executeBlocking { mapping.value }
+        keyBinds.add(this)
+    }
+
+    private fun createKeyBinding(description: String, keyCode: Int, category: String): KeyMapping {
         val possibleDuplicate = Client.getMinecraft().options.keyMappings.find {
             I18n.get(it.saveString()) == I18n.get(description) &&
                 // TODO: check if this is right
@@ -45,7 +59,7 @@ class KeyBind {
                 "KeyBind already exists! To get a KeyBind from an existing Minecraft KeyBinding, " +
                     "use the other KeyBind constructor or Client.getKeyBindFromKey."
             }
-            keyBinding = possibleDuplicate
+            return possibleDuplicate
         } else {
             val categoryList = KeyMappingAccessor.Category.getCategoryList()
 
@@ -56,7 +70,7 @@ class KeyBind {
             val keyCategory = categoryList.firstOrNull { it.id == categoryId }
                 ?: KeyMapping.Category.register(categoryId)
             uniqueCategories[category] = uniqueCategories.getOrDefault(category, 0) + 1
-            keyBinding = KeyMapping(
+            val keyBinding = KeyMapping(
                 description,
                 /*? if >=26.3 {*//*com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD*//*?} else {*/ com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM /*?}*/,
                 InputCompat.toNativeKeyCode(keyCode),
@@ -64,17 +78,16 @@ class KeyBind {
             )
 
             Client.getMinecraft().options.asMixin<BoundKeyUpdater>().ctjs_updateBoundKey(keyBinding)
-            KeyMapping.resetMapping()
+            if (CTJS.isLoaded) KeyMapping.resetMapping()
 
             addKeyBinding(keyBinding)
             customKeyBindings.add(keyBinding)
+            return keyBinding
         }
-
-        keyBinds.add(this)
     }
 
     constructor(keyBinding: KeyMapping) {
-        this.keyBinding = keyBinding
+        mapping = lazyOf(keyBinding)
         keyBinds.add(this)
     }
 
@@ -176,8 +189,10 @@ class KeyBind {
     fun getKeyName(): String = Keyboard.getKeyName(keyBinding)
 
     fun setKeyCode(keyCode: Int) = apply {
-        keyBinding.setKey(InputCompat.key(keyCode))
-        KeyMapping.resetMapping()
+        Client.getMinecraft().executeBlocking {
+            keyBinding.setKey(InputCompat.key(keyCode))
+            KeyMapping.resetMapping()
+        }
     }
 
     /**
@@ -208,9 +223,22 @@ class KeyBind {
 
         internal fun getKeyBinds() = keyBinds
 
+        internal fun finishRegistration() {
+            // One invalid binding must not prevent unrelated modules from loading.
+            keyBinds.forEach {
+                try {
+                    it.mapping.value
+                } catch (e: Exception) {
+                    keyBinds.remove(it)
+                    e.printTraceToConsole()
+                }
+            }
+            KeyMapping.resetMapping()
+        }
+
         override fun init() {
             ClientTickEvents.START_CLIENT_TICK.register {
-                if (!World.isLoaded())
+                if (!CTJS.isLoaded || !World.isLoaded())
                     return@register
 
                 keyBinds.forEach {
@@ -245,6 +273,7 @@ class KeyBind {
         }
 
         private fun removeKeyBind(keyBind: KeyBind) {
+            if (!keyBind.mapping.isInitialized()) return
             val keyBinding = keyBind.keyBinding
             if (keyBinding !in customKeyBindings) return
 

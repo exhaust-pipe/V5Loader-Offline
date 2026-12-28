@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.internal.listeners
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.client.Client
 import com.chattriggers.ctjs.api.entity.BlockEntity
 import com.chattriggers.ctjs.api.entity.Entity
@@ -64,6 +65,8 @@ object ClientListener : Initializer {
         }
 
         ClientTickEvents.START_CLIENT_TICK.register {
+            // Tasks scheduled by a module's entry point must wait for the rest of the scripts.
+            if (CTJS.isReloading) return@register
             val ready = mutableListOf<Task>()
             synchronized(tasks) {
                 tasks.removeAll { task ->

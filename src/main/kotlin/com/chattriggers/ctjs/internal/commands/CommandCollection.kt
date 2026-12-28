@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.internal.commands
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.engine.LogType
 import com.chattriggers.ctjs.engine.printToConsole
 import com.chattriggers.ctjs.internal.engine.CTEvents
@@ -23,12 +24,12 @@ abstract class CommandCollection : Initializer {
     override fun init() {
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
             clientDispatcher = dispatcher as CommandDispatcher<SharedSuggestionProvider>
-            allCommands.forEach { it.registerImpl(dispatcher) }
+            if (CTJS.isLoaded) allCommands.forEach { it.registerImpl(dispatcher) }
         }
 
         CTEvents.NETWORK_COMMAND_DISPATCHER_REGISTER.register { dispatcher ->
             networkDispatcher = dispatcher as CommandDispatcher<SharedSuggestionProvider>
-            allCommands.forEach { it.registerImpl(dispatcher) }
+            if (CTJS.isLoaded) allCommands.forEach { it.registerImpl(dispatcher) }
         }
 
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
@@ -39,6 +40,12 @@ abstract class CommandCollection : Initializer {
 
     fun register(command: Command) {
         allCommands.add(command)
+        if (CTJS.isLoaded) registerWithDispatchers(command)
+    }
+
+    internal fun finishRegistration() = allCommands.forEach(::registerWithDispatchers)
+
+    private fun registerWithDispatchers(command: Command) {
         if (clientDispatcher.hasConflict(command) || networkDispatcher.hasConflict(command)) {
             existingCommandWarning(command.name).printToConsole(LogType.WARN)
         } else {
@@ -47,11 +54,12 @@ abstract class CommandCollection : Initializer {
     }
 
     fun unregister(command: Command) {
-        dispatchers.forEach(command::unregisterImpl)
+        allCommands.remove(command)
+        if (CTJS.isLoaded) dispatchers.forEach(command::unregisterImpl)
     }
 
     fun unregisterAll() {
-        allCommands.forEach(::unregister)
+        allCommands.forEach { command -> dispatchers.forEach(command::unregisterImpl) }
         allCommands.clear()
     }
 
