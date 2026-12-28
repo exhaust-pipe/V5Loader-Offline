@@ -79,8 +79,8 @@ Build one Minecraft version explicitly:
 Outputs are written below `versions/<minecraft>/build/libs/` and are named like:
 
 ```text
-V5-Offline-2.4.0-offline-26.2.jar
-V5-Offline-2.4.0-offline-26.3.jar
+V5-Offline-3.0.0-offline-26.2.jar
+V5-Offline-3.0.0-offline-26.3.jar
 ```
 
 The build resolves dependencies from Maven and Gradle repositories. The only platform-specific native library built by this project is the pathfinder.

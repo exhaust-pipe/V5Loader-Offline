@@ -79,8 +79,8 @@ Loader 不再内置 Elementa、UniversalCraft 或 Vigilance。脚本可直接使
 输出位于 `versions/<minecraft>/build/libs/`，文件名类似：
 
 ```text
-V5-Offline-2.4.0-offline-26.2.jar
-V5-Offline-2.4.0-offline-26.3.jar
+V5-Offline-3.0.0-offline-26.2.jar
+V5-Offline-3.0.0-offline-26.3.jar
 ```
 
 构建阶段从 Maven 和 Gradle 仓库解析依赖。项目自行构建的原生库只用于寻路。
