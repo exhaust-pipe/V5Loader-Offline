@@ -4,7 +4,7 @@ val manualRoots = setOf(
     "java.awt.Color",
     "java.util.ArrayList",
     "java.util.HashMap",
-    "gg.essential.universal.UKeyboard",
+    "net.minecraft.client.KeyMapping",
     "net.minecraft.util.Hand",
     "org.spongepowered.asm.mixin.injection.callback.CallbackInfo",
 )
@@ -47,31 +47,31 @@ val prologue = """
       renderWorld(partialTicks: number): com.chattriggers.ctjs.api.triggers.Trigger;
       preRenderWorld(partialTicks: number): com.chattriggers.ctjs.api.triggers.Trigger;
       postRenderWorld(partialTicks: number): com.chattriggers.ctjs.api.triggers.Trigger;
-      renderOverlay(): com.chattriggers.ctjs.api.triggers.Trigger;
+      renderOverlay(context: net.minecraft.client.gui.GuiGraphicsExtractor): com.chattriggers.ctjs.api.triggers.Trigger;
       renderPlayerList(event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
       drawBlockHighlight(position: BlockPos, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
       gameLoad(): com.chattriggers.ctjs.api.triggers.Trigger;
       gameUnload(): com.chattriggers.ctjs.api.triggers.Trigger;
       command(...args: string[]): com.chattriggers.ctjs.api.triggers.CommandTrigger;
-      guiOpened(screen: net.minecraft.client.gui.screen.Screen, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
-      guiClosed(screen: net.minecraft.client.gui.screen.Screen): com.chattriggers.ctjs.api.triggers.Trigger;
+      guiOpened(screen: net.minecraft.client.gui.screens.Screen, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
+      guiClosed(screen: net.minecraft.client.gui.screens.Screen): com.chattriggers.ctjs.api.triggers.Trigger;
       dropItem(item: Item, entireStack: boolean, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
       messageSent(message: string, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
       itemTooltip(lore: TextComponent[], item: Item, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
       playerInteract(interaction: com.chattriggers.ctjs.api.entity.PlayerInteraction, interactionTarget: Entity | Block | Item, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
       entityDamage(entity: Entity, attacker: PlayerMP): com.chattriggers.ctjs.api.triggers.Trigger;
       entityDeath(entity: Entity): com.chattriggers.ctjs.api.triggers.Trigger;
-      guiRender(mouseX: number, mouseY: number, screen: net.minecraft.client.gui.screen.Screen): com.chattriggers.ctjs.api.triggers.Trigger;
-      guiKey(char: String, keyCode: number, screen: net.minecraft.client.gui.screen.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
-      guiMouseClick(mouseX: number, mouseY: number, mouseButton: number, isPressed: boolean, screen: net.minecraft.client.gui.screen.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
-      guiMouseDrag(mouseXDelta: number, mouseYDelta: number, mouseX: number, mouseY: number, mouseButton: number, screen: net.minecraft.client.gui.screen.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
+      guiRender(mouseX: number, mouseY: number, screen: net.minecraft.client.gui.screens.Screen): com.chattriggers.ctjs.api.triggers.Trigger;
+      guiKey(char: string | null, keyCode: number, screen: net.minecraft.client.gui.screens.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
+      guiMouseClick(mouseX: number, mouseY: number, mouseButton: number, isPressed: boolean, screen: net.minecraft.client.gui.screens.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
+      guiMouseDrag(mouseXDelta: number, mouseYDelta: number, mouseX: number, mouseY: number, mouseButton: number, screen: net.minecraft.client.gui.screens.Screen, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.EventTrigger;
       packetSent(packet: net.minecraft.network.packet.Packet<unknown>, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.PacketTrigger;
       packetReceived(packet: net.minecraft.network.packet.Packet<unknown>, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.PacketTrigger;
       serverConnect(): com.chattriggers.ctjs.api.triggers.Trigger;
       serverDisconnect(): com.chattriggers.ctjs.api.triggers.Trigger;
       renderEntity(entity: Entity, partialTicks: number, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.RenderEntityTrigger;
       renderBlockEntity(blockEntity: BlockEntity, partialTicks: number, event: CancellableEvent): com.chattriggers.ctjs.api.triggers.RenderBlockEntityTrigger;
-      postGuiRender(mouseX: number, mouseY: number, screen: net.minecraft.client.gui.screen.Screen): com.chattriggers.ctjs.api.triggers.Trigger;
+      postGuiRender(mouseX: number, mouseY: number, screen: net.minecraft.client.gui.screens.Screen, partialTicks: number): com.chattriggers.ctjs.api.triggers.Trigger;
       spawnParticle(particle: Particle, event: org.spongepowered.asm.mixin.injection.callback.CallbackInfo): com.chattriggers.ctjs.api.triggers.EventTrigger;
     }
   
@@ -108,8 +108,14 @@ val prologue = """
       interface HashMap<K, V> extends java.util.HashMap<K, V> {}
       
 ${providedTypes.entries.filterNot { it.key == "ArrayList" || it.key == "HashMap" }.joinToString("") { (name, type) ->
-"const $name: typeof $type;\ninterface $name extends $type {}\n"
+    val extra = when (name) {
+        "Render2D" -> " & com.chattriggers.ctjs.api.render.GuiRendererBackend"
+        "Keyboard" -> " & { readonly INSTANCE: $type }"
+        else -> ""
+    }
+    "const $name: typeof $type$extra;\ninterface $name extends $type {}\n"
 }.prependIndent("      ")}
+      const NVG: typeof Render2D;
 
       /**
        * Registers a new trigger and returns it.

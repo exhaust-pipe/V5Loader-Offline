@@ -17,7 +17,6 @@ import com.chattriggers.ctjs.internal.utils.asMixin
 import com.chattriggers.ctjs.internal.utils.NameReplacement
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.pipeline.RenderTarget
-import gg.essential.universal.UKeyboard
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.ChatComponent
 import net.minecraft.client.gui.components.PlayerTabOverlay
@@ -37,6 +36,7 @@ import com.mojang.realmsclient.RealmsMainScreen
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerGamePacketListener
 import net.minecraft.network.chat.Component
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import org.mozilla.javascript.Callable
@@ -57,10 +57,21 @@ object Client {
     @JvmStatic @Volatile var isUngrabbed = false
     @JvmStatic @Volatile var isInputLocked = false
     @JvmStatic @Volatile var isMacroEnabled = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (muteGame) refreshMacroVolume()
+        }
     @JvmStatic @Volatile var isForcePerspective = false
     @JvmStatic @Volatile var limitFps = false
     @JvmStatic @Volatile var muteGame = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isMacroEnabled) refreshMacroVolume()
+        }
     @JvmStatic @Volatile var renderLimiter = RenderLimiter.OFF
+    @Volatile private var pausedModOverlays = emptySet<String>()
     @Volatile private var cameraYaw: Float? = null
     @Volatile private var cameraPitch: Float? = null
     @JvmStatic @Volatile var cameraPosition: Vec3? = null
@@ -79,6 +90,19 @@ object Client {
 
     @JvmField
     val camera = CameraWrapper()
+
+    private fun refreshMacroVolume() {
+        val minecraft = getMinecraft()
+        minecraft.execute { minecraft.soundManager.refreshCategoryVolume(SoundSource.MASTER) }
+    }
+
+    @JvmStatic
+    fun setPausedModOverlays(modIds: Array<String>) {
+        pausedModOverlays = modIds.toSet()
+    }
+
+    @JvmStatic
+    fun shouldPauseModOverlays(modId: String): Boolean = isMacroEnabled && modId in pausedModOverlays
 
     @JvmStatic
     fun setCameraRotation(yaw: Float, pitch: Float) {
@@ -166,6 +190,7 @@ object Client {
     @JvmOverloads
     fun disconnect(reason: String = "Disconnected by script", source: String = "script") {
         scheduleTask {
+            isMacroEnabled = false
             GameState.markActive("script", source)
             World.toMC()?.disconnect(Component.literal(reason))
 
@@ -237,13 +262,13 @@ object Client {
     fun isTabbedIn(): Boolean = getMinecraft().isWindowActive
 
     @JvmStatic
-    fun isControlDown(): Boolean = UKeyboard.isCtrlKeyDown()
+    fun isControlDown(): Boolean = Keyboard.isCtrlKeyDown()
 
     @JvmStatic
-    fun isShiftDown(): Boolean = UKeyboard.isShiftKeyDown()
+    fun isShiftDown(): Boolean = Keyboard.isShiftKeyDown()
 
     @JvmStatic
-    fun isAltDown(): Boolean = UKeyboard.isAltKeyDown()
+    fun isAltDown(): Boolean = Keyboard.isAltKeyDown()
 
     @JvmStatic
     fun getFPS(): Int = getMinecraft().fps
@@ -450,7 +475,7 @@ object Client {
      *
      * @param keyCode the keycode to search for, see Keyboard below. Ex. Keyboard.KEY_A
      * @return the [KeyBinding] from a Minecraft KeyBinding, or null if one doesn't exist
-     * @see [org.lwjgl.input.Keyboard](http://legacy.lwjgl.org/javadoc/org/lwjgl/input/Keyboard.html)
+     * @see Keyboard
      */
     @JvmStatic
     fun getKeyBindFromKey(keyCode: Int): KeyBind? {
@@ -468,7 +493,7 @@ object Client {
      * @param description the description of the keybind
      * @param category the keybind category the keybind will be in
      * @return the [KeyBinding] from a Minecraft KeyBinding, or a new one if one doesn't exist
-     * @see [org.lwjgl.input.Keyboard](http://legacy.lwjgl.org/javadoc/org/lwjgl/input/Keyboard.html)
+     * @see Keyboard
      */
     @JvmStatic
     @JvmOverloads

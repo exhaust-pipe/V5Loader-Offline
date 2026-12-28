@@ -1,10 +1,6 @@
 cmake_minimum_required(VERSION 3.13)
 project(V5PathJNI LANGUAGES CXX)
 
-if(ANDROID)
-  add_subdirectory(nanovg)
-endif()
-
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -27,8 +23,8 @@ add_library(V5PathJNI SHARED
 
 target_include_directories(V5PathJNI PRIVATE src)
 if(NOT ANDROID)
+  # The JVM supplies JNIEnv. Linking the build host's JVM would tie cross-builds to its architecture.
   target_include_directories(V5PathJNI PRIVATE ${JNI_INCLUDE_DIRS})
-  target_link_libraries(V5PathJNI PRIVATE ${JNI_LIBRARIES})
 endif()
 
 set_target_properties(V5PathJNI PROPERTIES

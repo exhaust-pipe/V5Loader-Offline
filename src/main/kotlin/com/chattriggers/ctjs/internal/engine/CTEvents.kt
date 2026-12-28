@@ -31,7 +31,7 @@ internal object CTEvents {
     }
 
     fun interface RenderOverlayCallback {
-        fun render(context: GuiGraphicsExtractor, matrixStack: PoseStack, partialTicks: Float)
+        fun render(context: GuiGraphicsExtractor, partialTicks: Float)
     }
 
     fun interface PacketReceivedCallback {
@@ -69,8 +69,8 @@ internal object CTEvents {
 
     @JvmField
     val RENDER_OVERLAY = make<RenderOverlayCallback> { listeners ->
-        RenderOverlayCallback { ctx, stack, partialTicks ->
-            listeners.forEach { it.render(ctx, stack, partialTicks) }
+        RenderOverlayCallback { ctx, partialTicks ->
+            listeners.forEach { it.render(ctx, partialTicks) }
         }
     }
 

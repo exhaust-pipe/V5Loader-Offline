@@ -1,5 +1,6 @@
 package com.chattriggers.ctjs.api.triggers
 
+import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.entity.BlockEntity
 import com.chattriggers.ctjs.api.entity.Entity
 import net.minecraft.network.protocol.Packet
@@ -33,6 +34,9 @@ sealed class ClassFilterTrigger<Wrapped, Unwrapped>(
     }
 
     override fun trigger(args: Array<out Any?>) {
+        // The base constructor publishes this trigger before the script can chain its class filter.
+        if (CTJS.isReloading) return
+
         val arg = args.getOrNull(0) ?: error("First argument of $type trigger can not be null")
 
         check(wrappedClass.isInstance(arg)) {

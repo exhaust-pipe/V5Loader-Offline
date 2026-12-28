@@ -121,6 +121,7 @@ class Runtime {
   [[nodiscard]] float transientAvoidPenalty(int x, int y, int z) const;
   [[nodiscard]] float flyHorizontalProgress(int x, int y, int z) const;
 
+  [[nodiscard]] Int3 walkStart(const Int3& start);
   [[nodiscard]] bool walkMove(const Int3& current, const Int3& delta, MoveOut& out);
   [[nodiscard]] bool flyMove(const Int3& current, const Int3& delta, MoveOut& out);
   [[nodiscard]] bool flyMove(const Int3& current, const Int3& delta, float progress, MoveOut& out);
@@ -141,6 +142,7 @@ class Runtime {
   [[nodiscard]] bool isPassableForFlying(int x, int y, int z) const;
 
   [[nodiscard]] bool isSafe(int x, int y, int z);
+  [[nodiscard]] bool isCoveredWater(int x, int y, int z) const;
   [[nodiscard]] bool isFlyColumnClear(int x, int y, int z);
   [[nodiscard]] float walkHeuristic(int x, int y, int z) const;
   [[nodiscard]] float flyHeuristic(int x, int y, int z) const;

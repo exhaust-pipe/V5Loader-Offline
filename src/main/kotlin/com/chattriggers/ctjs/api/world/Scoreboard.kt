@@ -6,7 +6,6 @@ import com.chattriggers.ctjs.api.entity.Team
 import com.chattriggers.ctjs.api.message.TextComponent
 import com.chattriggers.ctjs.internal.mixins.`Scoreboard$1Accessor` as Scoreboard1Accessor
 import com.chattriggers.ctjs.internal.utils.asMixin
-import gg.essential.elementa.state.BasicState
 import net.minecraft.world.scores.ScoreAccess
 import net.minecraft.world.scores.DisplaySlot
 import net.minecraft.world.scores.Objective
@@ -227,22 +226,12 @@ object Scoreboard {
     }
 
     class Score(override val mcValue: ScoreAccess) : CTWrapper<ScoreAccess> {
-        private val scoreState = BasicState(mcValue.get())
-        private val nameState = BasicState(mcValue.display())
-        private val formatState = BasicState(mcValue.asMixin<Scoreboard1Accessor>().score.numberFormat())
-        private val teamState = run {
-            val scoreboard = Scoreboard.toMC()!!
-            val name = mcValue.asMixin<Scoreboard1Accessor>().holder.scoreboardName
-
-            BasicState(scoreboard.getPlayersTeam(name))
-        }
-
         /**
          * Gets the team associated with this score, if it exists
          *
          * @return the team, or null if it does not exist
          */
-        fun getTeam(): Team? = teamState.get()?.let(::Team)
+        fun getTeam(): Team? = Scoreboard.toMC()?.getPlayersTeam(mcValue.asMixin<Scoreboard1Accessor>().holder.scoreboardName)?.let(::Team)
 
         /**
          * Sets the team associated with this score
@@ -259,8 +248,6 @@ object Scoreboard {
             } else {
                 scoreboard.addPlayerToTeam(name, team.toMC())
             }
-
-            teamState.set(team?.toMC())
         }
 
         /**
@@ -269,7 +256,7 @@ object Scoreboard {
          *
          * @return the actual point value
          */
-        fun getScore(): Int = scoreState.get()
+        fun getScore(): Int = mcValue.get()
 
         /**
          * Sets the score value for this score
@@ -278,7 +265,6 @@ object Scoreboard {
          * @return the score to allow for method chaining
          */
         fun setScore(score: Int) = apply {
-            scoreState.set(score)
             mcValue.set(score)
         }
 
@@ -293,7 +279,7 @@ object Scoreboard {
             return TextComponent(
                 MCTeam.formatNameForTeam(
                     getTeam()?.mcValue,
-                    TextComponent(nameState.get() ?: name),
+                    TextComponent(mcValue.display() ?: name),
                 )
             )
         }
@@ -305,7 +291,6 @@ object Scoreboard {
          * @return the score to allow for method chaining
          */
         fun setName(name: TextComponent?) = apply {
-            nameState.set(name)
             mcValue.display(name)
         }
 
@@ -314,7 +299,7 @@ object Scoreboard {
          *
          * @return the number format
          */
-        fun getNumberFormat(): NumberFormat? = formatState.get()
+        fun getNumberFormat(): NumberFormat? = mcValue.asMixin<Scoreboard1Accessor>().score.numberFormat()
 
         /**
          * Sets the number format of this score
@@ -334,7 +319,6 @@ object Scoreboard {
                 else -> null
             }
 
-            formatState.set(style)
             mcValue.numberFormatOverride(style)
         }
 

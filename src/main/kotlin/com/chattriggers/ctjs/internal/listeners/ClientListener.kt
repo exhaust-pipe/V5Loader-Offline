@@ -21,7 +21,6 @@ import com.chattriggers.ctjs.internal.engine.JSContextFactory
 import com.chattriggers.ctjs.internal.engine.JSLoader
 import com.chattriggers.ctjs.internal.utils.Initializer
 import com.chattriggers.ctjs.internal.utils.InputCompat
-import gg.essential.universal.UMatrixStack
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents
@@ -97,23 +96,17 @@ object ClientListener : Initializer {
         }
 
         ScreenEvents.BEFORE_INIT.register { _, screen, _, _ ->
-            // TODO: Why does Render2D.drawString not work in here?
             ScreenEvents.beforeExtract(screen).register { _, stack, mouseX, mouseY, partialTicks ->
                 if (!JSLoader.hasTriggers(TriggerType.GUI_RENDER)) return@register
-                DrawContextHolder.withContext(stack) {
-                    Render2D.withMatrix(UMatrixStack(stack.pose()).toMC(), partialTicks) {
-                        TriggerType.GUI_RENDER.triggerAll(mouseX, mouseY, screen)
-                    }
+                DrawContextHolder.draw(stack, partialTicks) {
+                    TriggerType.GUI_RENDER.triggerAll(mouseX, mouseY, screen)
                 }
             }
 
-            // TODO: Why does Render2D.drawString not work in here?
             ScreenEvents.afterExtract(screen).register { _, stack, mouseX, mouseY, partialTicks ->
                 if (!JSLoader.hasTriggers(TriggerType.POST_GUI_RENDER)) return@register
-                DrawContextHolder.withContext(stack) {
-                    Render2D.withMatrix(UMatrixStack(stack.pose()).toMC(), partialTicks) {
-                        TriggerType.POST_GUI_RENDER.triggerAll(mouseX, mouseY, screen, partialTicks)
-                    }
+                DrawContextHolder.draw(stack, partialTicks) {
+                    TriggerType.POST_GUI_RENDER.triggerAll(mouseX, mouseY, screen, partialTicks)
                 }
             }
 
@@ -156,12 +149,10 @@ object ClientListener : Initializer {
             TriggerType.STEP.triggerAll()
         }
 
-        CTEvents.RENDER_OVERLAY.register { ctx, stack, partialTicks ->
+        CTEvents.RENDER_OVERLAY.register { ctx, partialTicks ->
             if (!JSLoader.hasTriggers(TriggerType.RENDER_OVERLAY)) return@register
-            DrawContextHolder.withContext(ctx) {
-                Render2D.withMatrix(stack, partialTicks) {
-                    TriggerType.RENDER_OVERLAY.triggerAll(ctx)
-                }
+            DrawContextHolder.draw(ctx, partialTicks) {
+                TriggerType.RENDER_OVERLAY.triggerAll(ctx)
             }
         }
 

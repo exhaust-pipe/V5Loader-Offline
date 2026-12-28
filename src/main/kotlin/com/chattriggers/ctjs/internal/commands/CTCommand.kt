@@ -67,7 +67,7 @@ internal object CTCommand : Initializer {
             )
             .then(literal("modules").onExecute { Client.currentGui.set(ModulesGui) })
             .then(literal("console").onExecute { Console.show() })
-            .then(literal("config").onExecute { Client.currentGui.set(Config.gui()!!) })
+            .then(literal("config").onExecute { Client.currentGui.set(Config.gui()) })
             .then(
                 literal("simulate")
                     .then(

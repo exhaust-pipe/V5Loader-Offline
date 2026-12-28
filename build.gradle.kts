@@ -17,7 +17,6 @@ repositories {
     maven("https://jitpack.io")
     maven("https://maven.meteordev.org/releases")
     maven("https://maven.terraformersmc.com/releases")
-    maven("https://repo.essential.gg/repository/maven-public")
     maven("https://repo.hypixel.net/repository/Hypixel/")
     maven("https://api.modrinth.com/maven")
 }
@@ -33,25 +32,9 @@ dependencies {
     implementation(libs.fabric.kotlin)
 
     implementation(libs.bundles.included) { include(this) }
-    implementation("gg.essential:universalcraft-$minecraftVersion-fabric:${libs.versions.universalcraft.get()}") {
-        include(this)
-        exclude("gg.essential", "universalcraft-1.18.1-fabric")
-    }
-    implementation(libs.elementa) { include(this) }
-    implementation(libs.vigilance) {
-        include(this)
-        exclude(group = "gg.essential", module = "elementa")
-    }
-
     compileOnly(libs.sponge.mixin)
     ksp(project(":typing-generator"))
 
-    implementation(libs.lwjgl.nanovg) { include(this) }
-    listOf("windows", "windows-arm64", "linux", "linux-arm64", "macos", "macos-arm64").forEach {
-        implementation(variantOf(libs.lwjgl.nanovg) { classifier("natives-$it") }) {
-            include(this)
-        }
-    }
     implementation(libs.mixinextras) { include(this) }
 
     compileOnly(libs.hypixel.mod.api)
@@ -81,10 +64,10 @@ tasks {
         val loaderVersion = libs.versions.loader.get()
         val versionMixins = when (minecraftVersion) {
             "26.3" -> listOf(
-                "GuiHudMixin", "GameRendererAccessor", "GuiScreenMixin", "LevelRendererMixin",
-                "PictureInPictureRendererAccessor", "LevelExtractorMixin",
+                "GuiHudMixin", "GuiScreenMixin", "LevelRendererMixin",
+                "LevelExtractorMixin",
             )
-            else -> listOf("GuiHudMixin", "GameRendererAccessor", "GuiScreenMixin", "LevelRendererMixin")
+            else -> listOf("GuiHudMixin", "GuiScreenMixin", "LevelRendererMixin")
         }
 
         from(rootProject.file("typing-generator/src/main/resources")) { include("provided-types.properties") }
@@ -96,6 +79,17 @@ tasks {
         inputs.property("loader_version", loaderVersion)
         inputs.property("access_widener", accessWidener)
         inputs.property("version_mixins", versionMixins.joinToString(","))
+
+        // 26.2 assigns shader locations itself. RenderPearl requires explicit locations in 26.3.
+        if (mcVersion == "26.2") {
+            filesMatching("assets/v5/shaders/core/*") {
+                filter { line: String ->
+                    line.replace("#include", "#moj_import")
+                        .removePrefix("#extension GL_ARB_separate_shader_objects : require")
+                        .replace(Regex("""^layout\(location = \d+\) """), "")
+                }
+            }
+        }
 
         filesMatching("fabric.mod.json") {
             expand(

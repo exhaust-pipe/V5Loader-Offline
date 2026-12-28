@@ -2,41 +2,25 @@ package com.chattriggers.ctjs.api
 
 import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.engine.Console
-import com.chattriggers.ctjs.internal.utils.CategorySorting
-import gg.essential.vigilance.Vigilant
-import gg.essential.vigilance.data.Property
-import gg.essential.vigilance.data.PropertyType
+import com.chattriggers.ctjs.internal.ConfigScreen
+import net.minecraft.client.gui.screens.Screen
 import java.awt.Color
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.reflect.KProperty
 
-object Config : Vigilant(File(CTJS.configLocation, "ChatTriggers.toml"), sortingBehavior = CategorySorting) {
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Show module help on import",
-        category = "General",
-        description = "If a module is imported and it has a help message, display it in chat"
-    )
-    var moduleImportHelp = true
+object Config {
+    private val file = File(CTJS.configLocation, "ChatTriggers.toml")
+    private val sections = linkedMapOf<String, MutableMap<String, Setting<*>>>()
+    private var dirty = false
 
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Show module changelog on update",
-        category = "General",
-        description = "If a module is updated and it has a changelog, display it in chat"
-    )
-    var moduleChangelog = true
-
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Show updates in chat",
-        category = "General",
-        description = "Show CT module import/update messages in the chat",
-    )
-    var showUpdatesInChat = true
+    @JvmStatic var moduleImportHelp by flag("general.show_module_help_on_import")
+    @JvmStatic var moduleChangelog by flag("general.show_module_changelog_on_update")
+    @JvmStatic var showUpdatesInChat by flag("general.show_updates_in_chat")
+    private var welcomeShown by flag("general.welcome_shown", false)
 
     @JvmStatic
     var autoUpdateModules: Boolean
@@ -48,137 +32,123 @@ object Config : Vigilant(File(CTJS.configLocation, "ChatTriggers.toml"), sorting
         get() = false
         set(value) {}
 
-    @Property(
-        PropertyType.SWITCH,
-        name = "Welcome shown",
-        category = "General",
-        hidden = true,
-    )
-    private var welcomeShown = false
+    @JvmStatic var clearConsoleOnLoad by flag("console.clear_console_on_ct_load")
+    @JvmStatic var openConsoleOnError by flag("console.open_console_on_error")
+    @JvmStatic var consoleFiraCodeFont by flag("console.use_fira_code_font_for_console")
+    @JvmStatic var consoleFontSize by number("console.console_font_size", 12, 6..32)
+    @JvmStatic var customTheme by flag("console.use_custom_console_theme", false)
+    @JvmStatic var consoleTheme by number("console.console_theme", 0, 0..13)
+    @JvmStatic var consoleTextColor by color("console.console_text_color", Color(208, 208, 208))
+    @JvmStatic var consoleBackgroundColor by color("console.console_background_color", Color(21, 21, 21))
+    @JvmStatic var consoleErrorColor by color("console.console_error_color", Color(225, 65, 73))
+    @JvmStatic var consoleWarningColor by color("console.console_warning_color", Color(248, 191, 84))
 
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Clear console on CT load",
-        category = "Console",
-    )
-    var clearConsoleOnLoad = true
+    private fun flag(path: String, initial: Boolean = true) = Setting(path, initial, String::toBooleanStrictOrNull)
+    private fun number(path: String, initial: Int, range: IntRange) =
+        Setting(path, initial) { it.toIntOrNull()?.coerceIn(range) }
 
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Open console on error",
-        category = "Console",
-        description = "Show the local read-only console for script exceptions and console.error()",
-    )
-    var openConsoleOnError = true
-        set(value) {
-            field = value
-            // Scripts can bypass Vigilance's GUI change listeners.
-            Console.onConsoleSettingsChanged(ConsoleSettings.make())
+    private fun color(path: String, initial: Color) = Setting(path, initial) { raw ->
+        val components = raw.removeSurrounding("\"").removeSurrounding("'").split(',').map {
+            it.trim().toIntOrNull()?.takeIf { value -> value in 0..255 } ?: return@Setting null
+        }
+        if (components.size != 4) null else Color(components[1], components[2], components[3], components[0])
+    }
+
+    private class Setting<T>(path: String, initial: T, private val parse: (String) -> T?) {
+        private var value = initial
+        private val section = path.substringBefore('.')
+
+        init {
+            sections.getOrPut(section) { linkedMapOf() }[path.substringAfter('.')] = this
         }
 
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Use Fira Code font for console",
-        category = "Console",
-    )
-    var consoleFiraCodeFont = true
+        operator fun getValue(owner: Config, property: KProperty<*>) = value
 
-    @JvmStatic
-    @Property(
-        PropertyType.NUMBER,
-        name = "Console font size",
-        category = "Console",
-        min = 6,
-        max = 32,
-    )
-    var consoleFontSize = 12
+        operator fun setValue(owner: Config, property: KProperty<*>, newValue: T) {
+            if (value == newValue) return
+            value = newValue
+            dirty = true
+            if (section == "console") Console.onConsoleSettingsChanged(ConsoleSettings.make())
+        }
 
-    @JvmStatic
-    @Property(
-        PropertyType.SWITCH,
-        name = "Use custom console theme",
-        category = "Console",
-    )
-    var customTheme = false
+        fun read(raw: String) {
+            parse(raw)?.let { value = it }
+        }
 
-    @JvmStatic
-    @Property(
-        PropertyType.SELECTOR,
-        name = "Console theme",
-        category = "Console",
-        options = [
-            "Default Dark",
-            "Ashes Dark",
-            "Atelierforest Dark",
-            "Isotope Dark",
-            "Codeschool Dark",
-            "Gotham",
-            "Hybrid",
-            "3024 Light",
-            "Chalk Light",
-            "Blue",
-            "Slate",
-            "Red",
-            "Green",
-            "Aids"
-        ]
-    )
-    var consoleTheme = 0
-
-    @JvmStatic
-    @Property(
-        PropertyType.COLOR,
-        name = "Console Text color",
-        category = "Console",
-    )
-    var consoleTextColor = Color(208, 208, 208)
-
-    @JvmStatic
-    @Property(
-        PropertyType.COLOR,
-        name = "Console background color",
-        category = "Console",
-    )
-    var consoleBackgroundColor = Color(21, 21, 21)
-
-    @JvmStatic
-    @Property(
-        PropertyType.COLOR,
-        name = "Console error color",
-        category = "Console",
-    )
-    var consoleErrorColor = Color(225, 65, 73)
-
-    @JvmStatic
-    @Property(
-        PropertyType.COLOR,
-        name = "Console warning color",
-        category = "Console",
-    )
-    var consoleWarningColor = Color(248, 191, 84)
-
-    init {
-        initialize()
-
-        addDependency("consoleTextColor", "customTheme")
-        addDependency("consoleBackgroundColor", "customTheme")
-        addDependency("consoleErrorColor", "customTheme")
-        addDependency("consoleWarningColor", "customTheme")
-
-        listenToConsoleProperty(::clearConsoleOnLoad)
-        listenToConsoleProperty(::openConsoleOnError)
-        listenToConsoleProperty(::consoleFiraCodeFont)
-        listenToConsoleProperty(::consoleFontSize)
-        listenToConsoleProperty(::customTheme)
-        listenToConsoleProperty(::consoleTheme)
-        listenToConsoleProperty(::consoleTextColor)
-        listenToConsoleProperty(::consoleBackgroundColor)
-        listenToConsoleProperty(::consoleErrorColor)
-        listenToConsoleProperty(::consoleWarningColor)
+        fun encode() = when (val v = value) {
+            is Color -> "\"${v.alpha},${v.red},${v.green},${v.blue}\""
+            else -> v.toString()
+        }
     }
+
+    // ponytail: Only the scalar TOML fields written by ChatTriggers are interpreted. Use a TOML codec if nested settings are added.
+    fun loadData() {
+        if (!file.exists()) {
+            dirty = true
+            writeData()
+            return
+        }
+        try {
+            var section = ""
+            file.forEachLine { line ->
+                val field = line.substringBefore('#').trim()
+                if (field.startsWith('[')) section = field.removeSurrounding("[", "]").trim()
+                else if ('=' in field) sections[section]?.get(field.substringBefore('=').trim())?.read(field.substringAfter('=').trim())
+            }
+            dirty = false
+        } catch (error: IOException) {
+            println("[V5] Failed to read $file: ${error.message}")
+        }
+    }
+
+    fun markDirty() { dirty = true }
+
+    @Synchronized
+    fun writeData() {
+        if (!dirty) return
+        try {
+            val lines = if (file.exists()) file.readLines().toMutableList() else mutableListOf()
+            for ((section, settings) in sections) {
+                val remaining = settings.toMutableMap()
+                var start = lines.indexOfFirst { it.substringBefore('#').trim() == "[$section]" }
+                if (start < 0) {
+                    if (lines.isNotEmpty()) lines.add("")
+                    start = lines.size
+                    lines.add("[$section]")
+                }
+                var i = start + 1
+                while (i < lines.size && !lines[i].trimStart().startsWith('[')) {
+                    val line = lines[i]
+                    val key = line.substringBefore('=').trim()
+                    val setting = remaining.remove(key)
+                    if (setting != null) {
+                        val comment = if ('#' in line) " #" + line.substringAfter('#') else ""
+                        lines[i] = "\t$key = ${setting.encode()}$comment"
+                    }
+                    i++
+                }
+                lines.addAll(start + 1, remaining.map { (key, setting) -> "\t$key = ${setting.encode()}" })
+            }
+            val path = file.toPath()
+            Files.createDirectories(path.parent)
+            val temp = Files.createTempFile(path.parent, "ChatTriggers", ".tmp")
+            try {
+                Files.write(temp, lines)
+                try {
+                    Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING)
+                }
+                dirty = false
+            } finally {
+                Files.deleteIfExists(temp)
+            }
+        } catch (error: IOException) {
+            println("[V5] Failed to save $file: ${error.message}")
+        }
+    }
+
+    fun gui(): Screen = ConfigScreen()
 
     @JvmStatic
     fun wasWelcomeShown(): Boolean = welcomeShown
@@ -186,23 +156,9 @@ object Config : Vigilant(File(CTJS.configLocation, "ChatTriggers.toml"), sorting
     @JvmStatic
     fun markWelcomeShown() {
         welcomeShown = true
-        markDirty()
         writeData()
     }
 
-    private inline fun <reified T> listenToConsoleProperty(property: KProperty<T>) {
-        val field = ConsoleSettings::class.java.getDeclaredField(property.name)
-        field.isAccessible = true
-
-        registerListener<T>(property.name) {
-            val settings = ConsoleSettings.make()
-            field.set(settings, it)
-            Console.onConsoleSettingsChanged(settings)
-        }
-    }
-
-    // The listener properties above get called before the property is updated, so we have
-    // to keep track of it ourselves and use the new value that is passed in
     data class ConsoleSettings(
         var clearConsoleOnLoad: Boolean,
         var openConsoleOnError: Boolean,

@@ -22,7 +22,6 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import java.io.File
-import kotlin.concurrent.thread
 
 class CTJS : ClientModInitializer {
     override fun onInitializeClient() {
@@ -33,8 +32,10 @@ class CTJS : ClientModInitializer {
         Console.onConsoleSettingsChanged(Config.ConsoleSettings.make())
 
         ClientLifecycleEvents.CLIENT_STOPPING.register { _ ->
-            Render2D.destroy()
             TriggerType.GAME_UNLOAD.triggerAll()
+            Render2D.destroy()
+            images.toList().forEach(Image::destroy)
+            Config.writeData()
             Console.close()
         }
     }
@@ -63,7 +64,8 @@ class CTJS : ClientModInitializer {
             isLoaded && generation == scriptGeneration
 
         @Volatile
-        private var isReloading = false
+        internal var isReloading = false
+            private set
 
         internal val images = mutableListOf<Image>()
         internal val sounds = mutableListOf<Sound>()
@@ -86,6 +88,7 @@ class CTJS : ClientModInitializer {
             Client.limitFps = false
             Client.muteGame = false
             Client.renderLimiter = Client.RenderLimiter.OFF
+            Client.setPausedModOverlays(emptyArray())
             Client.clearCameraRotation()
             Client.cameraPosition = null
             Client.freelookDistance = 4.0
@@ -145,23 +148,20 @@ class CTJS : ClientModInitializer {
             val resources = teardown(asCommand = false)
             if (asCommand) ChatLib.chat("&cReloading ChatTriggers...")
 
-            // Complete destruction of the previous generation on the client thread before
-            // replacement modules are allowed to allocate images, sounds, or renderer caches.
+            // Options.load and script registration both mutate Minecraft's key maps.
             Client.scheduleTask {
-                destroyResources(resources)
-                thread(name = "CTJS reload") {
-                    try {
-                        ModuleManager.setup()
-                        Client.getMinecraft().options.load()
-                        isLoaded = true
-                        ModuleManager.entryPass()
+                try {
+                    destroyResources(resources)
+                    ModuleManager.setup()
+                    Client.getMinecraft().options.load()
+                    isLoaded = true
+                    ModuleManager.entryPass()
 
-                        if (asCommand) ChatLib.chat("&aDone reloading!")
-                        TriggerType.GAME_LOAD.triggerAll()
-                        if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
-                    } finally {
-                        isReloading = false
-                    }
+                    if (asCommand) ChatLib.chat("&aDone reloading!")
+                    TriggerType.GAME_LOAD.triggerAll()
+                    if (World.isLoaded()) TriggerType.WORLD_LOAD.triggerAll()
+                } finally {
+                    isReloading = false
                 }
             }
         }

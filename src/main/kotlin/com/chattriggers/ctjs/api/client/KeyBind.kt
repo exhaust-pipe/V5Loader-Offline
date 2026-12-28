@@ -10,7 +10,6 @@ import com.chattriggers.ctjs.internal.utils.InputCompat
 import com.chattriggers.ctjs.internal.utils.Initializer
 import com.chattriggers.ctjs.internal.utils.asMixin
 import com.mojang.blaze3d.platform.InputConstants
-import gg.essential.universal.UKeyboard
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.resources.language.I18n
@@ -31,7 +30,7 @@ class KeyBind {
      * @param description what the keybind does
      * @param keyCode the keycode which the keybind will respond to, see Keyboard below. Ex. Keyboard.KEY_A
      * @param category the keybind category the keybind will be in
-     * @see [org.lwjgl.input.Keyboard](http://legacy.lwjgl.org/javadoc/org/lwjgl/input/Keyboard.html)
+     * @see Keyboard
      */
     @JvmOverloads
     constructor(description: String, keyCode: Int, category: String = "ChatTriggers") {
@@ -64,9 +63,6 @@ class KeyBind {
                 keyCategory,
             )
 
-            // We need to update the bound key for the KeyBind we just made to the previous binding,
-            // just in case it existed last time the game was opened. This will only matter for the first
-            // time launching the game, as subsequent CT loads will cause possibleDuplicate to be found.
             Client.getMinecraft().options.asMixin<BoundKeyUpdater>().ctjs_updateBoundKey(keyBinding)
             KeyMapping.resetMapping()
 
@@ -177,7 +173,7 @@ class KeyBind {
      */
     fun getKeyCode(): Int = InputCompat.fromNativeKeyCode(keyBinding.asMixin<KeyMappingAccessor>().key.value)
 
-    fun getKeyName(): String = UKeyboard.getKeyName(keyBinding) ?: ""
+    fun getKeyName(): String = Keyboard.getKeyName(keyBinding)
 
     fun setKeyCode(keyCode: Int) = apply {
         keyBinding.setKey(InputCompat.key(keyCode))

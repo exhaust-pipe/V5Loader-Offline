@@ -39,7 +39,7 @@
     global.Priority = Java.class("com.chattriggers.ctjs.api.triggers.Trigger").Priority;
     global.Console = Java.type("com.chattriggers.ctjs.engine.Console").INSTANCE;
     global.Render2D = Java.class("com.chattriggers.ctjs.api.render.Render2D").INSTANCE;
-    global.NVG = Java.class("com.chattriggers.ctjs.api.render.NVGRenderer").INSTANCE;
+    global.NVG = global.Render2D;
     global.cancel = event => {
         if (event instanceof CancellableEvent) {
             event.setCanceled(true);

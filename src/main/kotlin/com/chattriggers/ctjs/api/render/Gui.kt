@@ -1,6 +1,7 @@
 package com.chattriggers.ctjs.api.render
 
 import com.chattriggers.ctjs.api.client.Client
+import com.chattriggers.ctjs.api.client.Keyboard
 import com.chattriggers.ctjs.api.client.screenCompat
 import com.chattriggers.ctjs.api.message.TextComponent
 import com.chattriggers.ctjs.api.triggers.RegularTrigger
@@ -8,25 +9,18 @@ import com.chattriggers.ctjs.api.triggers.TriggerType
 import com.chattriggers.ctjs.internal.mixins.AbstractWidgetAccessor
 import com.chattriggers.ctjs.internal.utils.InputCompat
 import com.chattriggers.ctjs.internal.utils.asMixin
-import gg.essential.universal.UKeyboard
-import gg.essential.universal.UMatrixStack
-import gg.essential.universal.UScreen
-//? if >=26.3 {
-/*import gg.essential.universal.UGraphics
-import gg.essential.universal.render.UGpuFormat
-import gg.essential.universal.render.UGpuTexture
-import gg.essential.universal.render.UGpuTextureView
-*///?}
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
-//? if >=26.3 {
-/*import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
-*///?}
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.screens.Screen
+//? if >=26.3 {
+/*import net.minecraft.client.input.CharacterEvent
+*///?}
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
 
 class Gui @JvmOverloads constructor(
     title: TextComponent = TextComponent(""),
-) : UScreen(unlocalizedName = title.formattedText) {
+) : Screen(title) {
     private var onDraw: RegularTrigger? = null
     private var onClick: RegularTrigger? = null
     private var onScroll: RegularTrigger? = null
@@ -36,12 +30,6 @@ class Gui @JvmOverloads constructor(
     private var onActionPerformed: RegularTrigger? = null
     private var onOpened: RegularTrigger? = null
     private var onClosed: RegularTrigger? = null
-
-    private var mouseX = 0
-    private var mouseY = 0
-    //? if >=26.3 {
-    /*private var drawContext: GuiGraphicsExtractor? = null
-    *///?}
 
     private val buttons = mutableMapOf<Int, Button>()
     private var nextButtonId = 0
@@ -53,7 +41,6 @@ class Gui @JvmOverloads constructor(
 
     override fun onClose() {
         Client.currentGui.set(null)
-
     }
 
     fun isOpen(): Boolean = Client.getMinecraft().screenCompat === this
@@ -227,177 +214,72 @@ class Gui @JvmOverloads constructor(
         onClosed = null
     }
 
-    override fun initScreen(width: Int, height: Int) {
-        super.initScreen(width, height)
-        UKeyboard.startTextInput(this)
-        //? if >=26.3 {
-        /*ScreenEvents.beforeExtract(this).register { _, context, _, _, _ -> drawContext = context }
-        ScreenEvents.afterExtract(this).register { _, _, _, _, _ -> drawContext = null }
-        *///?}
-
-        ScreenMouseEvents.afterMouseScroll(this).register { _, x, y, _, dy, _ ->
-            onScroll?.trigger(arrayOf(x, y, dy))
-            false
-        }
-
+    override fun init() {
+        super.init()
+        Keyboard.startTextInput(this)
         buttons.values.forEach(::addRenderableWidget)
         onOpened?.trigger(arrayOf(this))
     }
 
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
-    override fun onScreenClose() {
-        UKeyboard.stopTextInput(this)
-        super.onScreenClose()
+    override fun removed() {
+        Keyboard.stopTextInput(this)
+        super.removed()
         onClosed?.trigger(arrayOf(this))
     }
 
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
-    override fun onMouseClicked(mouseX: Double, mouseY: Double, mouseButton: Int) {
-        super.onMouseClicked(mouseX, mouseY, mouseButton)
-        onClick?.trigger(arrayOf<Any?>(mouseX, mouseY, mouseButton))
-    }
+    override fun extractBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTicks: Float) = Unit
 
-    /**
-     * Internal method to run trigger. Not meant for public use
-     *
-     * Note: [state] is actually the mouse button, no clue why it's named that
-     */
-    override fun onMouseReleased(mouseX: Double, mouseY: Double, state: Int) {
-        super.onMouseReleased(mouseX, mouseY, state)
-        onMouseReleased?.trigger(arrayOf<Any?>(mouseX, mouseY, InputCompat.fromNativeMouseButton(state)))
-    }
-
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
-    override fun onMouseDragged(
-        x: Double,
-        y: Double,
-        clickedButton: Int,
-        timeSinceLastClick: Long,
-    ) {
-        super.onMouseDragged(x, y, clickedButton, timeSinceLastClick)
-        onMouseDragged?.trigger(arrayOf(mouseX, mouseY, InputCompat.fromNativeMouseButton(clickedButton)))
-    }
-
-    //? if <26.3 {
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
-    override fun onDrawScreen(
-        matrixStack: UMatrixStack,
-        mouseX: Int,
-        mouseY: Int,
-        partialTicks: Float,
-    ) {
-        super.onDrawScreen(matrixStack, mouseX, mouseY, partialTicks)
-
-        @Suppress("UNCHECKED_CAST")
-        val drawContexts = drawContextsField.get(this) as List<GuiGraphicsExtractor>
-        DrawContextHolder.withContext(drawContexts.last()) {
-            Render2D.pushMatrix(UMatrixStack(drawContexts.last().pose()))
-            Render2D.partialTicks = partialTicks
-            this.mouseX = mouseX
-            this.mouseY = mouseY
-            onDraw?.trigger(arrayOf<Any?>(mouseX, mouseY, partialTicks))
-            Render2D.popMatrix()
+    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        super.extractRenderState(context, mouseX, mouseY, partialTicks)
+        val draw = onDraw ?: return
+        DrawContextHolder.draw(context, partialTicks) {
+            draw.trigger(arrayOf<Any?>(mouseX, mouseY, partialTicks))
         }
     }
-    //?} else {
-    /*override fun uCreateRenderer(): UScreen.Renderer = Renderer()
 
-    override fun uExtractRenderState(mouseX: Int, mouseY: Int, partialTicks: Float): UScreen.RenderState {
-        val scale = Client.getMinecraft().window.guiScale
-        return State(width * scale, height * scale, scale.toFloat(), mouseX, mouseY, partialTicks, requireNotNull(drawContext))
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        val handled = super.mouseClicked(event, doubleClick)
+        onClick?.trigger(arrayOf<Any?>(event.x(), event.y(), InputCompat.fromNativeMouseButton(event.button())))
+        return handled || onClick != null || onMouseDragged != null
     }
 
-    private data class State(
-        val width: Int,
-        val height: Int,
-        val guiScale: Float,
-        val mouseX: Int,
-        val mouseY: Int,
-        val partialTicks: Float,
-        val context: GuiGraphicsExtractor,
-    ) : UScreen.RenderState {
-        override val background = false
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        val handled = super.mouseReleased(event)
+        onMouseReleased?.trigger(arrayOf<Any?>(event.x(), event.y(), InputCompat.fromNativeMouseButton(event.button())))
+        return handled || onMouseReleased != null
     }
 
-    private inner class Renderer : UScreen.Renderer {
-        private val surface = NanoVGSurface()
-        private var texture: UGpuTexture? = null
-        private var view: UGpuTextureView? = null
+    override fun mouseDragged(event: MouseButtonEvent, dx: Double, dy: Double): Boolean {
+        val handled = super.mouseDragged(event, dx, dy)
+        onMouseDragged?.trigger(arrayOf<Any?>(event.x(), event.y(), InputCompat.fromNativeMouseButton(event.button())))
+        return handled || onMouseDragged != null
+    }
 
-        override fun render(state: UScreen.RenderState): UGpuTextureView {
-            state as State
-            ensureTexture(state.width, state.height)
-            surface.render(UGraphics.getPlatformAdapter().texture(texture!!), state.guiScale) {
-                DrawContextHolder.withContext(state.context) {
-                    Render2D.pushMatrix(UMatrixStack(state.context.pose()))
-                    try {
-                        Render2D.partialTicks = state.partialTicks
-                        this@Gui.mouseX = state.mouseX
-                        this@Gui.mouseY = state.mouseY
-                        onDraw?.trigger(arrayOf<Any?>(state.mouseX, state.mouseY, state.partialTicks))
-                    } finally {
-                        Render2D.popMatrix()
-                    }
-                }
-            }
-            return view!!
-        }
+    override fun mouseScrolled(x: Double, y: Double, dx: Double, dy: Double): Boolean {
+        val handled = super.mouseScrolled(x, y, dx, dy)
+        onScroll?.trigger(arrayOf(x, y, dy))
+        return handled || onScroll != null
+    }
 
-        private fun ensureTexture(width: Int, height: Int) {
-            if (texture?.let { !it.isClosed && it.width == width && it.height == height } == true) return
-            view?.close()
-            texture?.close()
-            val device = UGraphics.getDevice()
-            texture = device.createTexture(
-                "V5 Gui",
-                UGpuTexture.Usage.RENDER_ATTACHMENT + UGpuTexture.Usage.TEXTURE_BINDING,
-                UGpuFormat.DEFAULT_RGBA,
-                width,
-                height,
-            )
-            view = device.createTextureView(texture!!)
-        }
+    override fun keyPressed(event: KeyEvent): Boolean {
+        val handled = super.keyPressed(event)
+        val key = InputCompat.fromNativeKeyCode(event.key())
+        //? if >=26.3 {
+        /*onKeyTyped?.trigger(arrayOf<Any?>('\u0000', key))
+        *///?} else {
+        val char = key.toChar()
+        onKeyTyped?.trigger(arrayOf<Any?>(if (event.hasShiftDown()) char else char.lowercaseChar(), key))
+        //?}
+        return handled || onKeyTyped != null
+    }
 
-        override fun close() {
-            surface.close()
-            view?.close()
-            texture?.close()
-        }
+    //? if >=26.3 {
+    /*override fun charTyped(event: CharacterEvent): Boolean {
+        val handled = super.charTyped(event)
+        onKeyTyped?.trigger(arrayOf<Any?>(event.codepointAsString(), 0))
+        return handled || onKeyTyped != null
     }
     *///?}
-
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
-    override fun onKeyPressed(keyCode: Int, typedChar: Char, modifiers: UKeyboard.Modifiers?) {
-        super.onKeyPressed(keyCode, typedChar, modifiers)
-
-        //? if >=26.3 {
-        /*when {
-            typedChar != '\u0000' -> onKeyTyped?.trigger(arrayOf<Any?>(typedChar, 0))
-            keyCode != 0 -> onKeyTyped?.trigger(arrayOf<Any?>('\u0000', InputCompat.normalizeKeyCode(keyCode)))
-        }
-        *///?} else {
-        if (keyCode != 0) {
-            var char = keyCode.toChar()
-            if (modifiers?.isShift != true)
-                char = char.lowercaseChar()
-            onKeyTyped?.trigger(arrayOf<Any?>(char, keyCode))
-        }
-        //?}
-    }
-
-    /**
-     * Internal method to run trigger. Not meant for public use
-     */
 
     override fun isPauseScreen() = doesPauseGame
 
@@ -592,12 +474,4 @@ class Gui @JvmOverloads constructor(
      * @param text the contents of the tooltip
      */
     fun setTooltip(text: String) = setTooltip(TextComponent(text))
-
-    private companion object {
-        //? if <26.3 {
-        private val drawContextsField = UScreen::class.java.getDeclaredField("drawContexts").also {
-            it.isAccessible = true
-        }
-        //?}
-    }
 }

@@ -1,7 +1,6 @@
 package com.chattriggers.ctjs.internal.mixins;
 
 import com.chattriggers.ctjs.api.client.Client;
-import com.chattriggers.ctjs.api.render.Render2D;
 import com.chattriggers.ctjs.internal.IRenderState;
 import com.chattriggers.ctjs.internal.engine.CTEvents;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -18,11 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
-
-    @Inject(method = "onResourceManagerReload", at = @At("TAIL"))
-    private void injectReload(net.minecraft.server.packs.resources.ResourceManager manager, CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local net.minecraft.client.renderer.entity.EntityRendererProvider.Context context) {
-        Render2D.initializePlayerRenderers$ctjs(context);
-    }
 
     @ModifyExpressionValue(
         method = "extractEntity",

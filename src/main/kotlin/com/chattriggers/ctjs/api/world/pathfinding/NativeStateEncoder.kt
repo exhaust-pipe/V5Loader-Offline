@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.state.properties.Half
 import net.minecraft.world.level.block.state.properties.SlabType
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.EmptyBlockGetter
+import net.minecraft.world.level.material.Fluids
 import net.minecraft.world.phys.shapes.CollisionContext
 
 object NativeStateEncoder {
@@ -88,8 +89,12 @@ object NativeStateEncoder {
     val block = state.block
     val collisionShape = state.getCollisionShape(EMPTY_VIEW, ORIGIN, SHAPE_CONTEXT)
 
-    if (!state.fluidState.isEmpty) {
+    val fluid = state.fluidState
+    if (!fluid.isEmpty) {
       flags = flags or NativeVoxelFlags.FLUID
+      if (collisionShape.isEmpty && Fluids.WATER.isSame(fluid.type)) {
+        flags = flags or NativeVoxelFlags.SWIMMABLE_WATER
+      }
     }
 
     if (block is CarpetBlock) {

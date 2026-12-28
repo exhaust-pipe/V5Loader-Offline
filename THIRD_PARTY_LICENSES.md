@@ -29,9 +29,11 @@ SOFTWARE.
 
 ---
 
-## [FiraCode](https://github.com/tonsky/FiraCode)
+## [FiraCode](https://github.com/tonsky/FiraCode) and [Inter](https://github.com/rsms/inter)
 
 Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
+
+Copyright 2016 The Inter Project Authors
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -127,9 +129,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ---
 
-## [LWJGL 3.4.1](https://github.com/LWJGL/lwjgl3/tree/3.4.1)
+## [LWJGL](https://github.com/LWJGL/lwjgl3)
 
-Android NanoVG bindings are compiled from the unmodified LWJGL 3.4.1 sources.
+The Loader uses the LWJGL STB bindings supplied by Minecraft.
 
 Copyright (c) 2012-present Lightweight Java Game Library
 All rights reserved.
@@ -160,66 +162,6 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-### NanoVG
-
-Copyright (c) 2013 Mikko Mononen memon@inside.org
-
-This software is provided 'as-is', without any express or implied
-warranty.  In no event will the authors be held liable for any damages
-arising from the use of this software.
-
-Permission is granted to anyone to use this software for any purpose,
-including commercial applications, and to alter it and redistribute it
-freely, subject to the following restrictions:
-
-1. The origin of this software must not be misrepresented; you must not
-claim that you wrote the original software. If you use this software
-in a product, an acknowledgment in the product documentation would be
-appreciated but is not required.
-2. Altered source versions must be plainly marked as such, and must not be
-misrepresented as being the original software.
-3. This notice may not be removed or altered from any source distribution.
-
-### NanoSVG
-
-Copyright (c) 2013-14 Mikko Mononen memon@inside.org
-
-This software is provided 'as-is', without any express or implied
-warranty.  In no event will the authors be held liable for any damages
-arising from the use of this software.
-
-Permission is granted to anyone to use this software for any purpose,
-including commercial applications, and to alter it and redistribute it
-freely, subject to the following restrictions:
-
-1. The origin of this software must not be misrepresented; you must not
-claim that you wrote the original software. If you use this software
-in a product, an acknowledgment in the product documentation would be
-appreciated but is not required.
-2. Altered source versions must be plainly marked as such, and must not be
-misrepresented as being the original software.
-3. This notice may not be removed or altered from any source distribution.
-
-### FontStash
-
-Copyright (c) 2009-2013 Mikko Mononen memon@inside.org
-
-This software is provided 'as-is', without any express or implied
-warranty.  In no event will the authors be held liable for any damages
-arising from the use of this software.
-Permission is granted to anyone to use this software for any purpose,
-including commercial applications, and to alter it and redistribute it
-freely, subject to the following restrictions:
-1. The origin of this software must not be misrepresented; you must not
-   claim that you wrote the original software. If you use this software
-   in a product, an acknowledgment in the product documentation would be
-   appreciated but is not required.
-2. Altered source versions must be plainly marked as such, and must not be
-   misrepresented as being the original software.
-3. This notice may not be removed or altered from any source distribution.
-
-FontStash includes UTF-8 decoding code by Copyright (c) 2008–2010 Bjoern Hoehrmann <bjoern@hoehrmann.de>; see <http://bjoern.hoehrmann.de/utf-8/decoder/dfa/>.
 
 ### stb_truetype
 
