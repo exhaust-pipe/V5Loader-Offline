@@ -40,11 +40,11 @@ class StepTrigger(method: Any) : Trigger(method, TriggerType.STEP) {
     }
 
     override fun register(): Trigger {
-        systemTime = Client.getSystemTime()
+        if (!isRegistered) systemTime = Client.getSystemTime()
         return super.register()
     }
 
-    override fun trigger(args: Array<out Any?>) {
+    override fun trigger(args: Array<out Any?>, entry: Registration) {
         val now = Client.getSystemTime()
 
         if (delay < 0) {
@@ -54,7 +54,8 @@ class StepTrigger(method: Any) : Trigger(method, TriggerType.STEP) {
 
             var invocations = 0L
             while (systemTime < targetTime && invocations < MAX_CATCH_UP_INVOCATIONS) {
-                invokeElapsed()
+                invokeElapsed(entry)
+                if (registration !== entry) return
                 systemTime += interval
                 invocations++
             }
@@ -72,7 +73,8 @@ class StepTrigger(method: Any) : Trigger(method, TriggerType.STEP) {
 
             var invocations = 0L
             while (now > systemTime + interval && invocations < MAX_CATCH_UP_INVOCATIONS) {
-                invokeElapsed()
+                invokeElapsed(entry)
+                if (registration !== entry) return
                 systemTime += interval
                 invocations++
             }
@@ -85,8 +87,8 @@ class StepTrigger(method: Any) : Trigger(method, TriggerType.STEP) {
         }
     }
 
-    private fun invokeElapsed() {
+    private fun invokeElapsed(entry: Registration) {
         elapsedArg[0] = ++elapsed
-        callMethod(elapsedArg)
+        entry.callMethod(elapsedArg)
     }
 }

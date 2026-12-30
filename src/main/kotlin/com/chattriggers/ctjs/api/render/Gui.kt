@@ -57,6 +57,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerDraw(method: Any) = apply {
+        unregisterDraw()
         onDraw = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -72,6 +73,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerClicked(method: Any) = apply {
+        unregisterClicked()
         onClick = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -84,6 +86,7 @@ class Gui @JvmOverloads constructor(
      * - int scroll direction
      */
     fun registerScrolled(method: Any) = apply {
+        unregisterScrolled()
         onScroll = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -98,6 +101,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerKeyTyped(method: Any) = apply {
+        unregisterKeyTyped()
         onKeyTyped = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -114,6 +118,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerMouseDragged(method: Any) = apply {
+        unregisterMouseDragged()
         onMouseDragged = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -129,6 +134,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerMouseReleased(method: Any) = apply {
+        unregisterMouseReleased()
         onMouseReleased = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -142,6 +148,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerActionPerformed(method: Any) = apply {
+        unregisterActionPerformed()
         onActionPerformed = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -154,6 +161,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerOpened(method: Any) = apply {
+        unregisterOpened()
         onOpened = RegularTrigger(method, TriggerType.OTHER)
     }
 
@@ -166,6 +174,7 @@ class Gui @JvmOverloads constructor(
      * @return the trigger
      */
     fun registerClosed(method: Any) = apply {
+        unregisterClosed()
         onClosed = RegularTrigger(method, TriggerType.OTHER)
     }
 

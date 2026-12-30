@@ -3,6 +3,7 @@ package com.chattriggers.ctjs.internal.engine
 import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.api.triggers.ITriggerType
 import com.chattriggers.ctjs.api.triggers.Trigger
+import com.chattriggers.ctjs.api.triggers.Trigger.Registration
 import com.chattriggers.ctjs.api.Mappings
 import com.chattriggers.ctjs.engine.LogType
 import com.chattriggers.ctjs.engine.MixinCallback
@@ -38,9 +39,8 @@ import org.mozilla.javascript.commonjs.module.provider.UrlModuleSourceProvider
 @OptIn(ExperimentalContracts::class)
 object JSLoader {
     private class TriggerBucket {
-        val ordered = ArrayList<Trigger>()
-        @Volatile var snapshot: Array<Trigger> = emptyArray()
-        @Volatile var dirty: Boolean = false
+        val ordered = ArrayList<Registration>()
+        @Volatile var snapshot: Array<Registration>? = null
     }
 
     private val triggers = ConcurrentHashMap<ITriggerType, TriggerBucket>()
@@ -182,36 +182,38 @@ object JSLoader {
         return triggers.containsKey(type)
     }
 
+    // Serialize mutations, including removing the last registration and replacing its bucket.
+    // Dispatch uses the cached snapshot without taking a lock.
+    @Synchronized
     fun addTrigger(trigger: Trigger) {
-        val bucket = triggers.getOrPut(trigger.type) { TriggerBucket() }
-        synchronized(bucket) {
-            val existing = Collections.binarySearch(bucket.ordered, trigger)
-            if (existing >= 0) return
-            val insertAt = -existing - 1
-            bucket.ordered.add(insertAt, trigger)
-            bucket.dirty = true
-        }
+        if (trigger.isRegistered || trigger.generation != CTJS.scriptGeneration) return
+        val entry = Registration(trigger)
+        val bucket = triggers.getOrPut(entry.type) { TriggerBucket() }
+        val index = Collections.binarySearch(bucket.ordered, entry)
+        if (index >= 0) return
+        bucket.ordered.add(-index - 1, entry)
+        trigger.registration = entry
+        bucket.snapshot = null
     }
 
+    @Synchronized
     fun clearTriggers() {
+        for (bucket in triggers.values) {
+            for (entry in bucket.ordered) entry.trigger.registration = null
+        }
         triggers.clear()
     }
 
+    @Synchronized
     fun removeTrigger(trigger: Trigger) {
-        val bucket = triggers[trigger.type] ?: return
-        synchronized(bucket) {
-            val index = Collections.binarySearch(bucket.ordered, trigger)
-            if (index < 0) return
-            bucket.ordered.removeAt(index)
-
-            if (bucket.ordered.isEmpty()) {
-                bucket.snapshot = emptyArray()
-                bucket.dirty = false
-                triggers.remove(trigger.type, bucket)
-            } else {
-                bucket.dirty = true
-            }
-        }
+        val entry = trigger.registration ?: return
+        trigger.registration = null
+        val bucket = triggers[entry.type] ?: return
+        val index = Collections.binarySearch(bucket.ordered, entry)
+        if (index < 0) return
+        bucket.ordered.removeAt(index)
+        bucket.snapshot = null
+        if (bucket.ordered.isEmpty()) triggers.remove(entry.type)
     }
 
     internal inline fun <T> wrapInContext(
@@ -262,18 +264,24 @@ object JSLoader {
     }
 
     fun trigger(trigger: Trigger, method: Any, args: Array<out Any?>) {
-        withCallableTrigger(trigger, method) { callable ->
+        withCallableTrigger(trigger.registration ?: return, method) { callable ->
             invoke(callable, args)
         }
     }
 
     fun triggerVoid(trigger: Trigger, method: Any, args: Array<out Any?>) {
-        withCallableTrigger(trigger, method) { callable ->
+        triggerVoid(trigger.registration ?: return, method, args)
+    }
+
+    internal fun triggerVoid(entry: Registration, method: Any, args: Array<out Any?>) {
+        withCallableTrigger(entry, method) { callable ->
             invokeVoid(callable, args)
         }
     }
 
-    private inline fun withCallableTrigger(trigger: Trigger, method: Any, block: (Callable) -> Unit) {
+    private inline fun withCallableTrigger(entry: Registration, method: Any, block: (Callable) -> Unit) {
+        val trigger = entry.trigger
+        if (trigger.registration !== entry) return
         try {
             require(method is Callable) {
                 "Need to pass actual function to the register function, not the name!"
@@ -281,7 +289,9 @@ object JSLoader {
             block(method)
         } catch (e: Throwable) {
             e.printTraceToConsole()
-            removeTrigger(trigger)
+            synchronized(this) {
+                if (trigger.registration === entry) trigger.unregister()
+            }
         }
     }
 
@@ -296,8 +306,8 @@ object JSLoader {
             try {
                 var i = 0
                 while (i < snapshot.size) {
-                    snapshot[i].trigger(args)
-                    i++
+                    val entry = snapshot[i++]
+                    if (entry.trigger.registration === entry) entry.trigger.trigger(args, entry)
                 }
             } finally {
                 if (previous == null) dispatchContext.remove()
@@ -311,16 +321,11 @@ object JSLoader {
         return if (cx != null) block(cx) else wrapInContext(block = block)
     }
 
-    private fun getSnapshot(type: ITriggerType): Array<Trigger>? {
+    private fun getSnapshot(type: ITriggerType): Array<Registration>? {
         val bucket = triggers[type] ?: return null
-        if (!bucket.dirty) return bucket.snapshot
-
-        synchronized(bucket) {
-            if (bucket.dirty) {
-                bucket.snapshot = bucket.ordered.toTypedArray()
-                bucket.dirty = false
-            }
-            return bucket.snapshot
+        bucket.snapshot?.let { return it }
+        return synchronized(this) {
+            bucket.snapshot ?: bucket.ordered.toTypedArray().also { bucket.snapshot = it }
         }
     }
 

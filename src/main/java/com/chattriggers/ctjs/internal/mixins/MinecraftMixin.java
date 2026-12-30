@@ -95,17 +95,9 @@ public abstract class MinecraftMixin {
         TabList.INSTANCE.clearCustom$ctjs();
     }
 
-    @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V", at = @At("HEAD"), require = 0)
-    private void injectDisconnect2(Screen disconnectionScreen, boolean transferring, CallbackInfo ci) {
-        offline$disconnect(transferring);
-    }
-
-    @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"), require = 0)
-    private void injectDisconnect3(Screen disconnectionScreen, boolean transferring, boolean clearChat, CallbackInfo ci) {
-        offline$disconnect(transferring);
-    }
-
-    private void offline$disconnect(boolean transferring) {
+    // Both supported versions delegate the two-argument overload to this one.
+    @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"))
+    private void injectDisconnect(Screen disconnectionScreen, boolean transferring, boolean clearChat, CallbackInfo ci) {
         // ConnectScreen also disconnects an already unloaded world during a server transfer.
         if (this.level != null && !transferring) Client.setMacroEnabled(false);
         GameState.disconnecting(transferring);

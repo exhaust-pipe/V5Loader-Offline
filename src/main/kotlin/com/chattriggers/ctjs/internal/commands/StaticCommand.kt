@@ -19,6 +19,7 @@ internal class StaticCommand(
         val builder = literal(name)
             .then(argument("args", StringArgumentType.greedyString())
                 .suggests { ctx, builder ->
+                    if (!trigger.isRegistered) return@suggests builder.buildFuture()
                     val suggestions = dynamicSuggestions?.let { suggest ->
                         val args = try {
                             StringArgumentType.getString(ctx, "args").split(" ")

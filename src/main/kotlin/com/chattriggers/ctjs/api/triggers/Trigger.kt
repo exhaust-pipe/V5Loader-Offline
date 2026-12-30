@@ -2,6 +2,7 @@ package com.chattriggers.ctjs.api.triggers
 
 import com.chattriggers.ctjs.CTJS
 import com.chattriggers.ctjs.internal.engine.JSLoader
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class Trigger protected constructor(
     var method: Any,
@@ -9,8 +10,25 @@ abstract class Trigger protected constructor(
 ) : Comparable<Trigger> {
     private var priority: Priority = Priority.NORMAL
 
-    var isRegistered = false
-        private set
+    // Each registration has its own identity, even when a handler restarts during dispatch.
+    internal class Registration(val trigger: Trigger) : Comparable<Registration> {
+        val type = trigger.type
+
+        fun callMethod(args: Array<out Any?>) {
+            if (CTJS.isLoaded) JSLoader.triggerVoid(this, trigger.method, args)
+        }
+
+        override fun compareTo(other: Registration) = trigger.compareTo(other.trigger)
+    }
+
+    private companion object {
+        val nextId = AtomicLong()
+    }
+
+    private val id = nextId.getAndIncrement()
+    internal val generation = CTJS.scriptGeneration
+    @Volatile internal var registration: Registration? = null
+    val isRegistered get() = registration != null
 
     init {
         // See note for register method
@@ -25,11 +43,14 @@ abstract class Trigger protected constructor(
      * @return the trigger for method chaining
      */
     fun setPriority(priority: Priority) = apply {
-        this.priority = priority
-
-        // Re-register so trigger ordering gets updated
-        unregister()
-        register()
+        synchronized(JSLoader) {
+            // Binary search must still see the old sort key when removing this entry.
+            if (this.priority != priority) {
+                unregister()
+                this.priority = priority
+            }
+            register()
+        }
     }
 
     /**
@@ -41,10 +62,7 @@ abstract class Trigger protected constructor(
     //       the init block above, and thus the child class version will not be
     //       run initially
     open fun register() = apply {
-        if (!isRegistered) {
-            isRegistered = true
-            JSLoader.addTrigger(this)
-        }
+        JSLoader.addTrigger(this)
     }
 
     /**
@@ -52,23 +70,25 @@ abstract class Trigger protected constructor(
      * @return the trigger for method chaining
      */
     open fun unregister() = apply {
-        if (isRegistered) {
-            isRegistered = false
-            JSLoader.removeTrigger(this)
-        }
+        JSLoader.removeTrigger(this)
     }
 
     protected fun callMethod(args: Array<out Any?>) {
-        if (CTJS.isLoaded)
-            JSLoader.triggerVoid(this, method, args)
+        registration?.callMethod(args)
     }
 
-    internal abstract fun trigger(args: Array<out Any?>)
+    internal fun trigger(args: Array<out Any?>) {
+        registration?.let { trigger(args, it) }
+    }
+
+    // Keep the original registration across filtering, including packet filters on the network thread.
+    internal abstract fun trigger(args: Array<out Any?>, entry: Registration)
 
     override fun compareTo(other: Trigger): Int {
         val ordCmp = priority.ordinal.compareTo(other.priority.ordinal)
         return if (ordCmp == 0) {
-            hashCode().compareTo(other.hashCode())
+            val hashCmp = hashCode().compareTo(other.hashCode())
+            if (hashCmp == 0) id.compareTo(other.id) else hashCmp
         } else ordCmp
     }
 

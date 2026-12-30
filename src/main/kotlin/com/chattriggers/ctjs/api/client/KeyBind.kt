@@ -92,14 +92,17 @@ class KeyBind {
     }
 
     fun registerKeyPress(method: Any) = apply {
+        unregisterKeyPress()
         onKeyPress = RegularTrigger(method, TriggerType.OTHER)
     }
 
     fun registerKeyRelease(method: Any) = apply {
+        unregisterKeyRelease()
         onKeyRelease = RegularTrigger(method, TriggerType.OTHER)
     }
 
     fun registerKeyDown(method: Any) = apply {
+        unregisterKeyDown()
         onKeyDown = RegularTrigger(method, TriggerType.OTHER)
     }
 

@@ -15,8 +15,12 @@ import kotlin.math.floor
 import kotlin.math.hypot
 
 open class GuiRendererBackend {
-    private val callbacks = CopyOnWriteArrayList<Runnable>()
-    private val preCallbacks = CopyOnWriteArrayList<Runnable>()
+    private data class RenderCallback(val action: Runnable) {
+        @Volatile var active = true
+    }
+
+    private val callbacks = CopyOnWriteArrayList<RenderCallback>()
+    private val preCallbacks = CopyOnWriteArrayList<RenderCallback>()
     private val deferredRenderWork = ConcurrentLinkedQueue<Runnable>()
 
     @JvmField
@@ -31,11 +35,20 @@ open class GuiRendererBackend {
         override fun hashCode() = 31 * (31 * (31 * width + height) + frameCount) + delays.contentHashCode()
     }
 
-    fun registerV5Render(callback: Runnable) = callback.also(callbacks::add)
-    fun unregisterV5Render(callback: Runnable) { callbacks -= callback }
-    fun registerV5PreRender(callback: Runnable) = callback.also(preCallbacks::add)
-    fun unregisterV5PreRender(callback: Runnable) { preCallbacks -= callback }
-    fun clearCallbacks() { callbacks.clear(); preCallbacks.clear() }
+    fun registerV5Render(callback: Runnable) = callback.also { callbacks.addIfAbsent(RenderCallback(it)) }
+    fun unregisterV5Render(callback: Runnable) = callbacks.unregister(callback)
+    fun registerV5PreRender(callback: Runnable) = callback.also { preCallbacks.addIfAbsent(RenderCallback(it)) }
+    fun unregisterV5PreRender(callback: Runnable) = preCallbacks.unregister(callback)
+    fun clearCallbacks() { callbacks.unregister(); preCallbacks.unregister() }
+
+    private fun CopyOnWriteArrayList<RenderCallback>.unregister(callback: Runnable? = null) {
+        removeIf { entry ->
+            if (callback != null && callback != entry.action) return@removeIf false
+            // A running frame may still hold this entry even if the same action is registered again.
+            entry.active = false
+            true
+        }
+    }
 
     fun runPreDrawables() {
         drainRenderWork()
@@ -62,11 +75,12 @@ open class GuiRendererBackend {
 
     fun isDrawing() = DrawContextHolder.currentContext != null
 
-    private fun runFrame(list: List<Runnable>) {
+    private fun runFrame(list: List<RenderCallback>) {
         if (!CTJS.isLoaded || !isDrawing()) return
         for (callback in list) {
+            if (!callback.active) continue
             try {
-                Render2D.withMatrix { callback.run() }
+                Render2D.withMatrix { callback.action.run() }
             } catch (error: Exception) {
                 error.printStackTrace()
             }

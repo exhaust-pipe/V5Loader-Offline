@@ -11,7 +11,7 @@ class SoundPlayTrigger(method: Any) : Trigger(method, TriggerType.SOUND_PLAY) {
      */
     fun setCriteria(soundNameCriteria: String) = apply { this.soundNameCriteria = soundNameCriteria }
 
-    override fun trigger(args: Array<out Any?>) {
+    override fun trigger(args: Array<out Any?>, entry: Registration) {
         if (args[1] is CharSequence
             && soundNameCriteria.isNotEmpty()
             && !args[1].toString().equals(soundNameCriteria, ignoreCase = true)
@@ -19,6 +19,6 @@ class SoundPlayTrigger(method: Any) : Trigger(method, TriggerType.SOUND_PLAY) {
             return
         }
 
-        callMethod(args)
+        entry.callMethod(args)
     }
 }

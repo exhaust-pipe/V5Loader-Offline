@@ -174,7 +174,7 @@ class ChatTrigger(method: Any, type: ITriggerType) : Trigger(method, type) {
      * Argument 2 (ClientChatReceivedEvent) the chat event fired
      * @param args list of arguments as described
      */
-    override fun trigger(args: Array<out Any?>) {
+    override fun trigger(args: Array<out Any?>, entry: Registration) {
         require(args[0] is Event) {
             "Argument 1 must be a ChatTrigger.Event"
         }
@@ -187,7 +187,7 @@ class ChatTrigger(method: Any, type: ITriggerType) : Trigger(method, type) {
 
         val variables = getVariables(chatMessage) ?: return
 
-        callMethod((variables + chatEvent).toTypedArray())
+        entry.callMethod((variables + chatEvent).toTypedArray())
     }
 
     // helper method to get the proper chat message based on the presence of color codes

@@ -33,7 +33,7 @@ sealed class ClassFilterTrigger<Wrapped, Unwrapped>(
         triggerClasses = classes.toTypedArray()
     }
 
-    override fun trigger(args: Array<out Any?>) {
+    override fun trigger(args: Array<out Any?>, entry: Registration) {
         // The base constructor publishes this trigger before the script can chain its class filter.
         if (CTJS.isReloading) return
 
@@ -45,7 +45,7 @@ sealed class ClassFilterTrigger<Wrapped, Unwrapped>(
 
         val classes = triggerClasses
         if (classes.isEmpty()) {
-            callMethod(args)
+            entry.callMethod(args)
             return
         }
 
@@ -53,7 +53,7 @@ sealed class ClassFilterTrigger<Wrapped, Unwrapped>(
         val unwrapped = unwrap(arg as Wrapped)
 
         if (classes.any { it.isInstance(unwrapped) }) {
-            callMethod(args)
+            entry.callMethod(args)
         }
     }
 

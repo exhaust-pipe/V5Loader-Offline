@@ -14,7 +14,7 @@ class EventTrigger(method: Any, triggerType: ITriggerType) : Trigger(method, tri
      */
     fun triggerIfCanceled(bool: Boolean) = apply { triggerIfCanceled = bool }
 
-    override fun trigger(args: Array<out Any?>) {
+    override fun trigger(args: Array<out Any?>, entry: Registration) {
         val isCanceled = when (val event = args.lastOrNull()) {
             is CancellableEvent -> event.isCanceled()
             is CallbackInfo -> event.isCancelled
@@ -24,6 +24,6 @@ class EventTrigger(method: Any, triggerType: ITriggerType) : Trigger(method, tri
         }
 
         if (triggerIfCanceled || !isCanceled)
-            callMethod(args)
+            entry.callMethod(args)
     }
 }
